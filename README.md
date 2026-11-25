@@ -6,7 +6,11 @@ two phases of a spec's life:
 - **Authoring** — *writing the spec in the first place*, in the customer's own
   template and voice. See [`authoring/`](./authoring/).
 - **Write-back** — *keeping it current* as work happens, so decisions and
-  progress don't end up stranded in the chat. The rest of this README.
+  progress don't end up stranded in the chat. Most of this README.
+
+Plus one Claude Code hook that isn't about the spec itself:
+[**waiting on you**](#waiting-on-you-sessions-stuck-on-you) shows in Living Spec
+when a session is stuck on a permission prompt or your reply.
 
 The two are independent — use either alone. The bulk of this kit is write-back,
 because "remember to record what just happened" is the harder problem: a prompt
@@ -153,6 +157,42 @@ Config (set as env in the hook `command`, or your shell):
 Remove the `Stop` block from your settings, delete
 `~/.claude/hooks/livingspec-writeback-hook.sh`, and (optionally) clear
 `~/.claude/livingspec/`.
+
+## Waiting on you: sessions stuck on you
+
+With several Claude Code sessions open, the ones stuck on a permission prompt or
+waiting for your reply are easy to miss. This hook tells Living Spec when a
+session starts waiting, and again when it's working, so it shows under
+**Inbox → Needs you** until then. You can also dismiss it there.
+
+Needs Node 18 or later and a Living Spec API token (Profile → API tokens, the
+same token the MCP uses).
+
+```bash
+mkdir -p ~/.claude/hooks
+cp hooks/livingspec-agent-status.mjs ~/.claude/hooks/
+```
+
+Set `LIVINGSPEC_TOKEN` in the environment Claude Code starts from, for example
+in your shell profile. Then merge the `hooks` block from
+[`settings/agent-status.settings.json`](./settings/agent-status.settings.json)
+into `~/.claude/settings.json` and restart Claude Code.
+
+What it sends, and when:
+
+- Only when a session starts waiting, and once when it resumes. Other tool calls
+  stay on your machine.
+- The session id, the folder name, and Claude Code's notification text.
+- Nothing at all without `LIVINGSPEC_TOKEN`. Any network problem is ignored, so
+  it never blocks a session.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LIVINGSPEC_TOKEN` | (none) | your API token; without it the hook does nothing |
+| `LIVINGSPEC_API_URL` | `https://api.livingspec.com` | only for a Living Spec server other than production |
+
+To remove it, delete those four hook entries from your settings and
+`~/.claude/hooks/livingspec-agent-status.mjs`.
 
 ## License
 
