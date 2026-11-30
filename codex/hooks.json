@@ -1,0 +1,60 @@
+{
+  "_comment": "Living Spec hooks for Codex: the LogRun reminder and the waiting status under Needs you. Merge 'hooks' into ~/.codex/hooks.json, copy hooks/livingspec-agent-hooks.mjs to ~/.codex/hooks/, set LIVINGSPEC_TOKEN, then trust the hooks when Codex asks. Timeouts are in seconds.",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.codex/hooks/livingspec-agent-hooks.mjs\" codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.codex/hooks/livingspec-agent-hooks.mjs\" codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.codex/hooks/livingspec-agent-hooks.mjs\" codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.codex/hooks/livingspec-agent-hooks.mjs\" codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.codex/hooks/livingspec-agent-hooks.mjs\" codex",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

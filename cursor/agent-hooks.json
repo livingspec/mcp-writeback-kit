@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "hooks": {
+    "stop": [
+      {
+        "command": "node \"$HOME/.cursor/hooks/livingspec-agent-hooks.mjs\" cursor",
+        "timeout": 10,
+        "loop_limit": 1
+      }
+    ],
+    "beforeSubmitPrompt": [
+      {
+        "command": "node \"$HOME/.cursor/hooks/livingspec-agent-hooks.mjs\" cursor",
+        "timeout": 10
+      }
+    ],
+    "afterMCPExecution": [
+      {
+        "command": "node \"$HOME/.cursor/hooks/livingspec-agent-hooks.mjs\" cursor",
+        "timeout": 10
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "node \"$HOME/.cursor/hooks/livingspec-agent-hooks.mjs\" cursor",
+        "timeout": 10
+      }
+    ]
+  }
+}

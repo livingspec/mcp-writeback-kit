@@ -1,0 +1,65 @@
+{
+  "_comment": "Living Spec hooks for Gemini CLI: the LogRun reminder and the waiting status under Needs you. Merge 'hooks' into ~/.gemini/settings.json, copy hooks/livingspec-agent-hooks.mjs to ~/.gemini/hooks/ and set LIVINGSPEC_TOKEN. Timeouts are in milliseconds.",
+  "hooks": {
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.gemini/hooks/livingspec-agent-hooks.mjs\" gemini",
+            "timeout": 10000,
+            "name": "livingspec"
+          }
+        ]
+      }
+    ],
+    "BeforeAgent": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.gemini/hooks/livingspec-agent-hooks.mjs\" gemini",
+            "timeout": 10000,
+            "name": "livingspec"
+          }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.gemini/hooks/livingspec-agent-hooks.mjs\" gemini",
+            "timeout": 10000,
+            "name": "livingspec"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.gemini/hooks/livingspec-agent-hooks.mjs\" gemini",
+            "timeout": 10000,
+            "name": "livingspec"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.gemini/hooks/livingspec-agent-hooks.mjs\" gemini",
+            "timeout": 10000,
+            "name": "livingspec"
+          }
+        ]
+      }
+    ]
+  }
+}

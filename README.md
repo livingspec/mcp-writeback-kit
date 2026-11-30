@@ -228,6 +228,34 @@ How it behaves:
 To remove it, delete that `PostToolUse` entry from your settings and
 `~/.claude/hooks/livingspec-answer-waiter.mjs`.
 
+## Codex, Gemini CLI and Cursor
+
+`hooks/livingspec-agent-hooks.mjs` brings two Living Spec hooks to these agents:
+
+- **LogRun reminder:** once a session changed Living Spec and hasn't called `LogRun`, its next stop asks for it, once.
+- **Waiting status:** the session shows under **Inbox → Needs you** while it waits for you, the same as the Claude Code hook above.
+
+Needs Node 18 or later and `LIVINGSPEC_TOKEN` in the environment the agent starts from. Copy the script, then merge the snippet for your agent:
+
+| Agent | Copy the script to | Merge | Into |
+|---|---|---|---|
+| Codex | `~/.codex/hooks/` | [`codex/hooks.json`](./codex/hooks.json) | `~/.codex/hooks.json` |
+| Gemini CLI | `~/.gemini/hooks/` | [`gemini/settings.json`](./gemini/settings.json) | `~/.gemini/settings.json` |
+| Cursor | `~/.cursor/hooks/` | [`cursor/agent-hooks.json`](./cursor/agent-hooks.json) | `~/.cursor/hooks.json` |
+
+```bash
+mkdir -p ~/.codex/hooks
+cp hooks/livingspec-agent-hooks.mjs ~/.codex/hooks/
+```
+
+Good to know:
+
+- Codex asks you to trust new hooks once before they run.
+- These agents mark a session waiting as soon as a turn ends, not after a minute of quiet like Claude Code, so a session you're chatting with shows briefly between turns.
+- None of them can wake an idle session when you answer a question; that one is Claude Code only.
+- In Cursor, use either this LogRun reminder or the write-back stop hook above, not both, or the agent gets two follow-ups.
+- Without `LIVINGSPEC_TOKEN`, only the LogRun reminder works.
+
 ## License
 
 MIT. See [LICENSE](./LICENSE).
