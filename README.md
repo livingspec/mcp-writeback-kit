@@ -194,6 +194,40 @@ What it sends, and when:
 To remove it, delete those four hook entries from your settings and
 `~/.claude/hooks/livingspec-agent-status.mjs`.
 
+## Answers that wake the session
+
+An agent that asks you something with `AskQuestion` and then ends its turn
+doesn't hear your answer until someone tells it to look. This hook waits for the
+answer in the background. Once you answer in Living Spec, it starts a new turn
+in that session with the answer in it. The session has to stay open.
+
+Needs Node 18 or later, Claude Code with `asyncRewake` hooks, and the same
+`LIVINGSPEC_TOKEN` as the waiting hook above.
+
+```bash
+mkdir -p ~/.claude/hooks
+cp hooks/livingspec-answer-waiter.mjs ~/.claude/hooks/
+```
+
+Then merge the `hooks` block from
+[`settings/answer-waiter.settings.json`](./settings/answer-waiter.settings.json)
+into `~/.claude/settings.json` and restart Claude Code. If your Living Spec MCP
+server has another name in your config, use it in place of `livingspec` in the
+matcher.
+
+How it behaves:
+
+- It runs after each `AskQuestion` call and asks Living Spec about that one
+  question, each request held up to 30 seconds.
+- An answer wakes the session with the question, the answer and any tasks made
+  from it. A canceled question ends the wait without waking anything.
+- Claude Code stops a hook at its `timeout`, ten minutes unless set; the
+  settings file sets a day, which is also as long as the hook waits on its own.
+- Asking the same question again in a session doesn't start a second wait.
+
+To remove it, delete that `PostToolUse` entry from your settings and
+`~/.claude/hooks/livingspec-answer-waiter.mjs`.
+
 ## License
 
 MIT. See [LICENSE](./LICENSE).

@@ -1,0 +1,18 @@
+{
+  "_comment": "Living Spec answer hook. Merge this 'hooks' block into your ~/.claude/settings.json (user scope) or .claude/settings.json (project scope). Copy hooks/livingspec-answer-waiter.mjs to ~/.claude/hooks/ and set LIVINGSPEC_TOKEN in the environment Claude Code starts from. If your Living Spec MCP server has another name in your config, use it in place of 'livingspec' in the matcher.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "mcp__livingspec__AskQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.claude/hooks/livingspec-answer-waiter.mjs\"",
+            "asyncRewake": true,
+            "timeout": 86400
+          }
+        ]
+      }
+    ]
+  }
+}
