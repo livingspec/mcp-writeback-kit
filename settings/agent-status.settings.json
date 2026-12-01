@@ -1,5 +1,5 @@
 {
-  "_comment": "Living Spec waiting hook. Merge this 'hooks' block into your ~/.claude/settings.json (user scope) or .claude/settings.json (project scope). Copy hooks/livingspec-agent-status.mjs to ~/.claude/hooks/ and set LIVINGSPEC_TOKEN in the environment Claude Code starts from.",
+  "_comment": "Living Spec waiting hook. Merge this 'hooks' block into your ~/.claude/settings.json (user scope) or .claude/settings.json (project scope). Copy hooks/livingspec-agent-status.mjs and hooks/livingspec-connection.mjs to ~/.claude/hooks/. The hook reuses the token of your livingspec MCP server.",
   "hooks": {
     "Notification": [
       {

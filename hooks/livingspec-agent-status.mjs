@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { livingSpecConnection } from './livingspec-connection.mjs';
 
 const resumingEvents = new Set([
   'UserPromptSubmit',
@@ -51,9 +52,9 @@ const markerFor = sessionId =>
   );
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const token = process.env.LIVINGSPEC_TOKEN;
   const input = readStdin();
-  if (!token || !input.session_id) {
+  const connection = livingSpecConnection({ cwd: input.cwd ?? process.cwd() });
+  if (!connection || !input.session_id) {
     process.exit(0);
   }
   const marker = markerFor(input.session_id);
@@ -61,14 +62,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!status) {
     process.exit(0);
   }
-  const apiUrl = (
-    process.env.LIVINGSPEC_API_URL ?? 'https://api.livingspec.com'
-  ).replace(/\/+$/, '');
   try {
-    await fetch(`${apiUrl}/mcp/agent-status`, {
+    await fetch(`${connection.apiUrl}/mcp/agent-status`, {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${token}`,
+        authorization: `Bearer ${connection.token}`,
         'content-type': 'application/json',
       },
       body: JSON.stringify(status),

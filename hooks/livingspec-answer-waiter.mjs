@@ -2,6 +2,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {
+  livingSpecConnection,
+  serverNameOf,
+} from './livingspec-connection.mjs';
 
 const pollSeconds = 30;
 const giveUpAfterMs = 24 * 60 * 60 * 1000;
@@ -133,22 +137,22 @@ const claim = lock => {
 const readStdin = () => parsed(fs.readFileSync(0, 'utf8') || '{}') ?? {};
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const token = process.env.LIVINGSPEC_TOKEN;
   const input = readStdin();
   const question = askedQuestion(input);
-  if (!token || !question || question.status !== 'open') {
+  const connection = livingSpecConnection({
+    cwd: input.cwd ?? process.cwd(),
+    serverName: serverNameOf(input.tool_name),
+  });
+  if (!connection || !question || question.status !== 'open') {
     process.exit(0);
   }
   const lock = lockFor(input.session_id ?? 'session', question.id);
   if (!claim(lock)) {
     process.exit(0);
   }
-  const apiUrl = (
-    process.env.LIVINGSPEC_API_URL ?? 'https://api.livingspec.com'
-  ).replace(/\/+$/, '');
   const settled = await waitForAnswer({
-    apiUrl,
-    token,
+    apiUrl: connection.apiUrl,
+    token: connection.token,
     questionId: question.id,
     giveUpAt: Date.now() + giveUpAfterMs,
   });

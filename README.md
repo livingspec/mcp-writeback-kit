@@ -165,16 +165,16 @@ waiting for your reply are easy to miss. This hook tells Living Spec when a
 session starts waiting, and again when it's working, so it shows under
 **Inbox → Needs you** until then. You can also dismiss it there.
 
-Needs Node 18 or later and a Living Spec API token (Profile → API tokens, the
-same token the MCP uses).
+Needs Node 18 or later and the Living Spec MCP server set up with an API token.
+The hook sends the token your `livingspec` MCP server already uses, read from
+`~/.claude.json` or the project's `.mcp.json`, to the API next to it.
 
 ```bash
 mkdir -p ~/.claude/hooks
-cp hooks/livingspec-agent-status.mjs ~/.claude/hooks/
+cp hooks/livingspec-agent-status.mjs hooks/livingspec-connection.mjs ~/.claude/hooks/
 ```
 
-Set `LIVINGSPEC_TOKEN` in the environment Claude Code starts from, for example
-in your shell profile. Then merge the `hooks` block from
+Merge the `hooks` block from
 [`settings/agent-status.settings.json`](./settings/agent-status.settings.json)
 into `~/.claude/settings.json` and restart Claude Code.
 
@@ -183,16 +183,17 @@ What it sends, and when:
 - Only when a session starts waiting, and once when it resumes. Other tool calls
   stay on your machine.
 - The session id, the folder name, and Claude Code's notification text.
-- Nothing at all without `LIVINGSPEC_TOKEN`. Any network problem is ignored, so
-  it never blocks a session.
+- Nothing at all when it finds no token. Any network problem is ignored, so it
+  never blocks a session.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `LIVINGSPEC_TOKEN` | (none) | your API token; without it the hook does nothing |
-| `LIVINGSPEC_API_URL` | `https://api.livingspec.com` | only for a Living Spec server other than production |
+| `LIVINGSPEC_TOKEN` | the MCP server's token | a different API token to send |
+| `LIVINGSPEC_API_URL` | the MCP server's address | a different Living Spec server |
 
 To remove it, delete those four hook entries from your settings and
-`~/.claude/hooks/livingspec-agent-status.mjs`.
+`~/.claude/hooks/livingspec-agent-status.mjs`. Keep
+`livingspec-connection.mjs` while another Living Spec hook still uses it.
 
 ## Answers that wake the session
 
@@ -201,12 +202,13 @@ doesn't hear your answer until someone tells it to look. This hook waits for the
 answer in the background. Once you answer in Living Spec, it starts a new turn
 in that session with the answer in it. The session has to stay open.
 
-Needs Node 18 or later, Claude Code with `asyncRewake` hooks, and the same
-`LIVINGSPEC_TOKEN` as the waiting hook above.
+Needs Node 18 or later and Claude Code with `asyncRewake` hooks. It finds the
+token the same way as the waiting hook above, from the MCP server that asked the
+question.
 
 ```bash
 mkdir -p ~/.claude/hooks
-cp hooks/livingspec-answer-waiter.mjs ~/.claude/hooks/
+cp hooks/livingspec-answer-waiter.mjs hooks/livingspec-connection.mjs ~/.claude/hooks/
 ```
 
 Then merge the `hooks` block from
@@ -235,7 +237,7 @@ To remove it, delete that `PostToolUse` entry from your settings and
 - **LogRun reminder:** once a session changed Living Spec and hasn't called `LogRun`, its next stop asks for it, once.
 - **Waiting status:** the session shows under **Inbox → Needs you** while it waits for you, the same as the Claude Code hook above.
 
-Needs Node 18 or later and `LIVINGSPEC_TOKEN` in the environment the agent starts from. Copy the script, then merge the snippet for your agent:
+Needs Node 18 or later. Copy the script and `livingspec-connection.mjs`, then merge the snippet for your agent. Gemini CLI and Cursor reuse the token of the `livingspec` server in `~/.gemini/settings.json` or `~/.cursor/mcp.json`. Codex keeps its config in TOML, so for Codex set `LIVINGSPEC_TOKEN` in the environment it starts from.
 
 | Agent | Copy the script to | Merge | Into |
 |---|---|---|---|
@@ -245,7 +247,7 @@ Needs Node 18 or later and `LIVINGSPEC_TOKEN` in the environment the agent start
 
 ```bash
 mkdir -p ~/.codex/hooks
-cp hooks/livingspec-agent-hooks.mjs ~/.codex/hooks/
+cp hooks/livingspec-agent-hooks.mjs hooks/livingspec-connection.mjs ~/.codex/hooks/
 ```
 
 Good to know:
@@ -254,7 +256,7 @@ Good to know:
 - These agents mark a session waiting as soon as a turn ends, not after a minute of quiet like Claude Code, so a session you're chatting with shows briefly between turns.
 - None of them can wake an idle session when you answer a question; that one is Claude Code only.
 - In Cursor, use either this LogRun reminder or the write-back stop hook above, not both, or the agent gets two follow-ups.
-- Without `LIVINGSPEC_TOKEN`, only the LogRun reminder works.
+- Without a token, only the LogRun reminder works.
 
 ## License
 

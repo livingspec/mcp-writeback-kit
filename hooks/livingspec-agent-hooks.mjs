@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { livingSpecConnection } from './livingspec-connection.mjs';
 
 const writeTools = new Set([
   'UpdatePage',
@@ -174,19 +175,16 @@ const readSession = file => {
   }
 };
 
-const report = async status => {
-  const token = process.env.LIVINGSPEC_TOKEN;
-  if (!token || !status?.sessionId) {
+const report = async (status, cwd) => {
+  const connection = livingSpecConnection({ cwd: cwd ?? process.cwd() });
+  if (!connection || !status?.sessionId) {
     return;
   }
-  const apiUrl = (
-    process.env.LIVINGSPEC_API_URL ?? 'https://api.livingspec.com'
-  ).replace(/\/+$/, '');
   try {
-    await fetch(`${apiUrl}/mcp/agent-status`, {
+    await fetch(`${connection.apiUrl}/mcp/agent-status`, {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${token}`,
+        authorization: `Bearer ${connection.token}`,
         'content-type': 'application/json',
       },
       body: JSON.stringify(status),
@@ -215,7 +213,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   } else {
     fs.writeFileSync(file, JSON.stringify(session));
   }
-  await report(status);
+  await report(status, input.cwd);
   if (output) {
     process.stdout.write(JSON.stringify(output));
   }
