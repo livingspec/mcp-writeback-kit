@@ -230,6 +230,55 @@ How it behaves:
 To remove it, delete that `PostToolUse` entry from your settings and
 `~/.claude/hooks/livingspec-answer-waiter.mjs`.
 
+## A plan that follows the todo list
+
+Claude Code keeps a todo list for each session. This hook copies it into the
+session's plan in Living Spec, so the run card and **Needs you** show where the
+agent is without it calling `SetPlan`.
+
+```bash
+mkdir -p ~/.claude/hooks
+cp hooks/livingspec-todo-plan.mjs hooks/livingspec-connection.mjs ~/.claude/hooks/
+```
+
+Then merge the `hooks` block from
+[`settings/todo-plan.settings.json`](./settings/todo-plan.settings.json) into
+`~/.claude/settings.json` and restart Claude Code.
+
+How it behaves:
+
+- It remembers which document the session last wrote to through Living Spec,
+  and Living Spec finds the session's run from that call, so two sessions on
+  one document don't mix.
+- It follows `TodoWrite` and the newer `TaskCreate` and `TaskUpdate` tools.
+- Only the agent's own steps change. Steps it handed to you stay, and a plan
+  waiting for your OK is left alone.
+- Nothing is sent until the session has written to a document, since there is
+  no run to update before that.
+
+## Tasks that wake the session
+
+When you assign a task to an agent's token in Living Spec, an idle Claude Code
+session on that token can pick it up without being told. After each turn this
+hook waits in the background for newly assigned tasks and wakes the session
+with their titles. The session decides whether to take one with
+`TakeAssignment`. The session has to stay open.
+
+```bash
+mkdir -p ~/.claude/hooks
+cp hooks/livingspec-assignment-waiter.mjs hooks/livingspec-connection.mjs ~/.claude/hooks/
+```
+
+Then merge the `hooks` block from
+[`settings/assignment-waiter.settings.json`](./settings/assignment-waiter.settings.json)
+into `~/.claude/settings.json` and restart Claude Code.
+
+- One waiter runs per session, for up to a day.
+- It reports tasks assigned after the session started waiting; earlier ones
+  show through `ListAssignments`.
+- With several sessions on one token, each is woken and the first to call
+  `TakeAssignment` gets the task.
+
 ## Codex, Gemini CLI and Cursor
 
 `hooks/livingspec-agent-hooks.mjs` brings two Living Spec hooks to these agents:

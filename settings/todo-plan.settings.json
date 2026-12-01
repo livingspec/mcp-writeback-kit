@@ -1,0 +1,17 @@
+{
+  "_comment": "Living Spec plan hook. Merge this 'hooks' block into your ~/.claude/settings.json (user scope) or .claude/settings.json (project scope). Copy hooks/livingspec-todo-plan.mjs and hooks/livingspec-connection.mjs to ~/.claude/hooks/. The hook reuses the token of your livingspec MCP server. If that server has another name in your config, use it in place of 'livingspec' in the matcher.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "TodoWrite|TaskCreate|TaskUpdate|mcp__livingspec__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.claude/hooks/livingspec-todo-plan.mjs\"",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}
