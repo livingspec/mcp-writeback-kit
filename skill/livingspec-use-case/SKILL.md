@@ -50,4 +50,5 @@ to say, never the main success scenario.
 - A step that is its own goal links to its own page. Work to build is a task.
   Obvious steps stay plain text.
 - Write a shared step once and link to it from every use case that needs it.
+- Link each domain noun to its term page when the document has them (see `/domain-model`).
 - Ground every step in the source. Where it is silent, add an open question.

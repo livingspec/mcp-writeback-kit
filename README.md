@@ -26,6 +26,7 @@ their existing specs.
 | File | What it is |
 |---|---|
 | [`authoring/spec-writer-prompt.md`](./authoring/spec-writer-prompt.md) | A reusable prompt that forces the parts people skip — explicit non-goals, checkable acceptance criteria, surfaced open questions. Paste it, drop it in your rules, or save it as a `/spec-writer` command. |
+| [`authoring/domain-model-writer.md`](./authoring/domain-model-writer.md) | Model a domain as linked term pages plus a Mermaid diagram, starting from terms, the model or what happens (event storming); its actors and goals feed the use-case writer. Paste the prompt, or install the [`livingspec-domain-model`](./skill/livingspec-domain-model/) skill and run `/domain-model`. |
 | [`authoring/use-case-writer.md`](./authoring/use-case-writer.md) | Specs as use cases (Writing Effective Use Cases), built as a tree of linked Living Spec pages: each step links down to its own goal or to a task. Paste the prompt, or install the [`livingspec-use-case`](./skill/livingspec-use-case/) skill and run `/use-case`. |
 | [`authoring/voice-and-template.md`](./authoring/voice-and-template.md) | How to make a draft match the customer's template (structure) and voice (style) by grounding it in their existing Living Spec pages — a cheap prompt-only version that works today, and the better retrieval-based version. |
 

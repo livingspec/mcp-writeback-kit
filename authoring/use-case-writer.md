@@ -114,6 +114,7 @@ Rules:
 - A step that is a goal of its own links to its own page. A step that is work
   to build is a task. A step that is obvious stays plain text.
 - Write a shared step once and link to it from every use case that needs it.
+- If the document has term pages (from the [domain-model writer](./domain-model-writer.md)), link each domain noun in a step to its term page. A term you need that isn't modelled becomes an open question.
 - Ground every step in what I gave you or what the document already says. Where
   the source is silent, add an open question instead of guessing.
 
