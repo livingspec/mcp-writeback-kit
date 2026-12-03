@@ -286,6 +286,10 @@ into `~/.claude/settings.json` and restart Claude Code.
 - **LogRun reminder:** once a session changed Living Spec and hasn't called `LogRun`, its next stop asks for it, once.
 - **Waiting status:** the session shows under **Inbox → Needs you** while it waits for you, the same as the Claude Code hook above.
 
+Codex gets a third, `hooks/livingspec-codex-answer-waiter.mjs`:
+
+- **Waiting for your answer:** after `AskQuestion`, the end of the turn waits up to 55 minutes for your answer in Living Spec (`LIVINGSPEC_CODEX_WAIT_SECONDS`, default 3300). When you answer, Codex carries on with it. A canceled question stops the wait; a question is forgotten a day after it was asked.
+
 Needs Node 18 or later. Copy the script and `livingspec-connection.mjs`, then merge the snippet for your agent. Gemini CLI and Cursor reuse the token of the `livingspec` server in `~/.gemini/settings.json` or `~/.cursor/mcp.json`. Codex keeps its config in TOML, so for Codex set `LIVINGSPEC_TOKEN` in the environment it starts from.
 
 | Agent | Copy the script to | Merge | Into |
@@ -297,13 +301,14 @@ Needs Node 18 or later. Copy the script and `livingspec-connection.mjs`, then me
 ```bash
 mkdir -p ~/.codex/hooks
 cp hooks/livingspec-agent-hooks.mjs hooks/livingspec-connection.mjs ~/.codex/hooks/
+cp hooks/livingspec-codex-answer-waiter.mjs hooks/livingspec-answer-waiter.mjs ~/.codex/hooks/
 ```
 
 Good to know:
 
 - Codex asks you to trust new hooks once before they run.
 - These agents mark a session waiting as soon as a turn ends, not after a minute of quiet like Claude Code, so a session you're chatting with shows briefly between turns.
-- None of them can wake an idle session when you answer a question; that one is Claude Code only.
+- Only Claude Code can wake an idle session when you answer. Codex waits for the answer at the end of its turn instead; Gemini CLI and Cursor don't wait.
 - In Cursor, use either this LogRun reminder or the write-back stop hook above, not both, or the agent gets two follow-ups.
 - Without a token, only the LogRun reminder works.
 
