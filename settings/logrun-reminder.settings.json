@@ -1,0 +1,16 @@
+{
+  "_comment": "Living Spec LogRun reminder. After a git push, a pull or merge request merge, a package publish or a Kargo promotion with no LogRun since, it stops the turn once and asks the agent to call LogRun. Set LIVINGSPEC_LOGRUN_AFTER to a regular expression to count other tool calls as shipping. Merge this 'hooks' block into your ~/.claude/settings.json, then run: node install.mjs logrun-reminder",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.claude/hooks/livingspec-logrun-reminder.mjs\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { livingSpecConnection } from './livingspec-connection.mjs';
+
+const tailBytes = 16 * 1024 * 1024;
+
+const shippingCommands = [
+  /^git\s+push\b(?!.*--dry-run)/,
+  /^(gh|glab)\s+(pr|mr)\s+merge\b/,
+  /^(npm|yarn|pnpm)\s+publish\b/,
+];
+
+const commandsIn = script =>
+  script
+    .split(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n[\s\S]*?\n\1\b/)
+    .filter((_, index) => index % 2 === 0)
+    .join('\n')
+    .split(/&&|\|\||;|\||\n/)
+    .map(part => part.trim().replace(/^(\w+=\S*\s+)+/, '').replace(/^(command|exec)\s+/, ''));
+
+const extraPattern = () =>
+  process.env.LIVINGSPEC_LOGRUN_AFTER
+    ? new RegExp(process.env.LIVINGSPEC_LOGRUN_AFTER, 'i')
+    : null;
+
+const isLogRun = name => /^mcp__.*livingspec.*__LogRun$/i.test(name);
+
+export function shippedWork(toolUse, extra = extraPattern()) {
+  const input = JSON.stringify(toolUse.input ?? {});
+  if (toolUse.name === 'Bash') {
+    const shipped = commandsIn(String(toolUse.input?.command ?? '')).find(command =>
+      shippingCommands.some(pattern => pattern.test(command)),
+    );
+    if (shipped) return shipped.slice(0, 100);
+  }
+  if (!toolUse.name?.startsWith('mcp__')) return null;
+  if (/kargo/i.test(input) && /promot/i.test(input)) {
+    return 'Kargo promotion';
+  }
+  if (extra?.test(`${toolUse.name} ${input}`)) {
+    return `${toolUse.name} ${input.slice(0, 80)}`;
+  }
+  return null;
+}
+
+const readTail = file => {
+  const { size } = fs.statSync(file);
+  const start = Math.max(0, size - tailBytes);
+  const buffer = Buffer.alloc(size - start);
+  const fd = fs.openSync(file, 'r');
+  try {
+    fs.readSync(fd, buffer, 0, buffer.length, start);
+  } finally {
+    fs.closeSync(fd);
+  }
+  const lines = buffer.toString('utf8').split('\n');
+  return start > 0 ? lines.slice(1) : lines;
+};
+
+export function toolUsesIn(transcriptPath) {
+  const uses = [];
+  for (const line of readTail(transcriptPath)) {
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const content = entry?.message?.content;
+    if (!Array.isArray(content)) continue;
+    for (const block of content) {
+      if (block?.type === 'tool_use') uses.push(block);
+    }
+  }
+  return uses;
+}
+
+export function unloggedWork(uses, extra = extraPattern()) {
+  const lastLogRun = uses.findLastIndex(use => isLogRun(use.name));
+  return uses
+    .slice(lastLogRun + 1)
+    .map(use => ({ id: use.id, what: shippedWork(use, extra) }))
+    .filter(work => work.what);
+}
+
+export function reminderFor({ transcriptPath, sessionId, stateDir }) {
+  if (!transcriptPath || !fs.existsSync(transcriptPath)) return null;
+  const work = unloggedWork(toolUsesIn(transcriptPath));
+  if (work.length === 0) return null;
+  const marker = path.join(
+    stateDir,
+    `logrun-reminded-${String(sessionId).replace(/[^\w-]/g, '_')}`,
+  );
+  const latest = work.at(-1).id;
+  if (fs.existsSync(marker) && fs.readFileSync(marker, 'utf8') === latest) {
+    return null;
+  }
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.writeFileSync(marker, latest);
+  const list = [...new Set(work.map(item => item.what))]
+    .slice(-5)
+    .map(what => `- ${what}`)
+    .join('\n');
+  return `Work shipped since this session's last Living Spec LogRun:\n${list}\nCall LogRun now: what shipped, including work outside Living Spec, and what comes next. Pass documentId if this session changed nothing in Living Spec.`;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  let input = {};
+  try {
+    input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
+  } catch {
+    process.exit(0);
+  }
+  if (input.stop_hook_active || !livingSpecConnection({ cwd: input.cwd ?? process.cwd() })) {
+    process.exit(0);
+  }
+  try {
+    const reason = reminderFor({
+      transcriptPath: input.transcript_path,
+      sessionId: input.session_id ?? 'session',
+      stateDir: path.join(os.homedir(), '.claude', 'livingspec'),
+    });
+    if (reason) {
+      process.stdout.write(JSON.stringify({ decision: 'block', reason }));
+    }
+  } catch {
+    process.exit(0);
+  }
+}

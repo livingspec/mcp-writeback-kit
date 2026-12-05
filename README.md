@@ -64,6 +64,8 @@ git clone https://github.com/livingspec/mcp-writeback-kit.git
 cd mcp-writeback-kit
 ```
 
+The Node hooks below install with `node install.mjs <hook>`, which copies the hook and every file it imports to `~/.claude/hooks/` (`--codex` for `~/.codex/hooks/`, `--target <dir>` for anywhere else) and names the settings file to merge. After a `git pull`, run `node install.mjs` with no names to refresh the kit hooks you already have, along with any file they newly need.
+
 ### 1. The skill (recommended)
 
 Copy the skill into your skills directory:
@@ -172,8 +174,7 @@ The hook sends the token your `livingspec` MCP server already uses, read from
 `~/.claude.json` or the project's `.mcp.json`, to the API next to it.
 
 ```bash
-mkdir -p ~/.claude/hooks
-cp hooks/livingspec-agent-status.mjs hooks/livingspec-connection.mjs ~/.claude/hooks/
+node install.mjs agent-status
 ```
 
 Merge the `hooks` block from
@@ -209,8 +210,7 @@ token the same way as the waiting hook above, from the MCP server that asked the
 question.
 
 ```bash
-mkdir -p ~/.claude/hooks
-cp hooks/livingspec-answer-waiter.mjs hooks/livingspec-connection.mjs hooks/process-lock.mjs ~/.claude/hooks/
+node install.mjs answer-waiter
 ```
 
 Then merge the `hooks` block from
@@ -239,8 +239,7 @@ session's plan in Living Spec, so the run card and **Needs you** show where the
 agent is without it calling `SetPlan`.
 
 ```bash
-mkdir -p ~/.claude/hooks
-cp hooks/livingspec-todo-plan.mjs hooks/livingspec-connection.mjs ~/.claude/hooks/
+node install.mjs todo-plan
 ```
 
 Then merge the `hooks` block from
@@ -267,8 +266,7 @@ with their titles. The session decides whether to take one with
 `TakeAssignment`. The session has to stay open.
 
 ```bash
-mkdir -p ~/.claude/hooks
-cp hooks/livingspec-assignment-waiter.mjs hooks/livingspec-connection.mjs hooks/process-lock.mjs ~/.claude/hooks/
+node install.mjs assignment-waiter
 ```
 
 Then merge the `hooks` block from
@@ -280,6 +278,24 @@ into `~/.claude/settings.json` and restart Claude Code.
   show through `ListAssignments`.
 - With several sessions on one token, each is woken and the first to call
   `TakeAssignment` gets the task.
+
+## LogRun after shipping
+
+Living Spec records what an agent changes in Living Spec on its own. It can't see a push, a merge or a deploy. This Claude Code hook catches those: when a turn ends after a `git push`, a `gh pr merge` or `glab mr merge`, a package publish or a Kargo promotion, and the session hasn't called `LogRun` since, it stops the turn once and asks the agent to log what shipped and what's next.
+
+```bash
+node install.mjs logrun-reminder
+```
+
+Merge the `hooks` block from
+[`settings/logrun-reminder.settings.json`](./settings/logrun-reminder.settings.json)
+into `~/.claude/settings.json`.
+
+Good to know:
+
+- It runs only where a Living Spec MCP server is set up, and asks once per new push or promotion.
+- To count other tool calls as shipping, such as a deploy tool, set `LIVINGSPEC_LOGRUN_AFTER` to a regular expression matched against the tool name and its input.
+- It reads the last 16 MB of the transcript, so a LogRun older than that doesn't count.
 
 ## Codex, Gemini CLI and Cursor
 
@@ -301,9 +317,7 @@ Needs Node 18 or later. Copy the script and `livingspec-connection.mjs`, then me
 | Cursor | `~/.cursor/hooks/` | [`cursor/agent-hooks.json`](./cursor/agent-hooks.json) | `~/.cursor/hooks.json` |
 
 ```bash
-mkdir -p ~/.codex/hooks
-cp hooks/livingspec-agent-hooks.mjs hooks/livingspec-connection.mjs ~/.codex/hooks/
-cp hooks/livingspec-codex-answer-waiter.mjs hooks/livingspec-answer-waiter.mjs hooks/process-lock.mjs ~/.codex/hooks/
+node install.mjs --codex agent-hooks codex-answer-waiter
 ```
 
 Good to know:
