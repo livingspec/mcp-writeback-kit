@@ -210,7 +210,7 @@ question.
 
 ```bash
 mkdir -p ~/.claude/hooks
-cp hooks/livingspec-answer-waiter.mjs hooks/livingspec-connection.mjs ~/.claude/hooks/
+cp hooks/livingspec-answer-waiter.mjs hooks/livingspec-connection.mjs hooks/process-lock.mjs ~/.claude/hooks/
 ```
 
 Then merge the `hooks` block from
@@ -268,7 +268,7 @@ with their titles. The session decides whether to take one with
 
 ```bash
 mkdir -p ~/.claude/hooks
-cp hooks/livingspec-assignment-waiter.mjs hooks/livingspec-connection.mjs ~/.claude/hooks/
+cp hooks/livingspec-assignment-waiter.mjs hooks/livingspec-connection.mjs hooks/process-lock.mjs ~/.claude/hooks/
 ```
 
 Then merge the `hooks` block from
@@ -303,7 +303,7 @@ Needs Node 18 or later. Copy the script and `livingspec-connection.mjs`, then me
 ```bash
 mkdir -p ~/.codex/hooks
 cp hooks/livingspec-agent-hooks.mjs hooks/livingspec-connection.mjs ~/.codex/hooks/
-cp hooks/livingspec-codex-answer-waiter.mjs hooks/livingspec-answer-waiter.mjs ~/.codex/hooks/
+cp hooks/livingspec-codex-answer-waiter.mjs hooks/livingspec-answer-waiter.mjs hooks/process-lock.mjs ~/.codex/hooks/
 ```
 
 Good to know:
