@@ -1,0 +1,16 @@
+{
+  "_comment": "Living Spec Needs-you check. When a turn's last message asks the person to act, on a line matching LIVINGSPEC_NEEDS_YOU_MARKER, and the turn made no SetPlan, UpdatePlanStep or AskQuestion call, it stops the turn once and asks the agent to put the ask in Needs you. Off unless the marker is set. LIVINGSPEC_NEEDS_YOU_SKIP (default ^nothing) names asks to ignore. Merge this 'hooks' block into your ~/.claude/settings.json, change the marker to match how your agent writes an ask, then run: node install.mjs needs-you-check",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "LIVINGSPEC_NEEDS_YOU_MARKER='^\\s*(?:Do|Action needed):\\s*(.+)$' node \"$HOME/.claude/hooks/livingspec-needs-you-check.mjs\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

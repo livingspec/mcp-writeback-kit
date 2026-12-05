@@ -297,6 +297,20 @@ Good to know:
 - To count other tool calls as shipping, such as a deploy tool, set `LIVINGSPEC_LOGRUN_AFTER` to a regular expression matched against the tool name and its input.
 - It reads the last 16 MB of the transcript, so a LogRun older than that doesn't count.
 
+## Asks that reach Needs you
+
+When an agent's last message asks you to do something, that ask belongs in Living Spec's Needs you list, not only in the chat. This Claude Code hook catches a turn that ends with an ask but made no `SetPlan`, `UpdatePlanStep` or `AskQuestion` call, and stops it once so the agent adds the ask as a step you own.
+
+It only knows an ask by a marker line, so it does nothing until you set one that matches how your agent writes asks, for example a `Do:` line from a reply format in your rules:
+
+```bash
+node install.mjs needs-you-check
+```
+
+Merge the `hooks` block from
+[`settings/needs-you-check.settings.json`](./settings/needs-you-check.settings.json)
+into `~/.claude/settings.json`, then change `LIVINGSPEC_NEEDS_YOU_MARKER` in it. The first capture group is the ask. Asks matching `LIVINGSPEC_NEEDS_YOU_SKIP` (default `^nothing`) are ignored.
+
 ## Codex, Gemini CLI and Cursor
 
 `hooks/livingspec-agent-hooks.mjs` brings two Living Spec hooks to these agents:
