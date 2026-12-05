@@ -51,17 +51,20 @@ export function install({ names, target }) {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const args = process.argv.slice(2);
-  const codex = args.includes('--codex');
-  const targetArg = args.indexOf('--target');
+export function parseArgs(args, home = os.homedir()) {
+  const targetAt = args.indexOf('--target');
   const target =
-    targetArg >= 0
-      ? path.resolve(args[targetArg + 1])
-      : path.join(os.homedir(), codex ? '.codex' : '.claude', 'hooks');
+    targetAt >= 0
+      ? path.resolve(args[targetAt + 1])
+      : path.join(home, args.includes('--codex') ? '.codex' : '.claude', 'hooks');
   const names = args.filter(
-    (arg, index) => !arg.startsWith('--') && index !== targetArg + 1,
+    (arg, index) => !arg.startsWith('--') && !(targetAt >= 0 && index === targetAt + 1),
   );
+  return { names, target };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const { names, target } = parseArgs(process.argv.slice(2));
   try {
     const { files, settings } = install({ names, target });
     if (files.length === 0) {

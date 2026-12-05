@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { install } from '../install.mjs';
+import { install, parseArgs } from '../install.mjs';
 
 const withTarget = run => {
   const target = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-install-'));
@@ -52,3 +52,18 @@ test('an unknown hook name fails without copying anything', () =>
     assert.throws(() => install({ names: ['nope'], target }), /No hook named nope/);
     assert.deepEqual(fs.readdirSync(target), []);
   }));
+
+test('the command line keeps every hook name and reads --target and --codex', () => {
+  assert.deepEqual(parseArgs(['logrun-reminder'], '/home/me'), {
+    names: ['logrun-reminder'],
+    target: '/home/me/.claude/hooks',
+  });
+  assert.deepEqual(parseArgs(['--codex', 'agent-hooks', 'codex-answer-waiter'], '/home/me'), {
+    names: ['agent-hooks', 'codex-answer-waiter'],
+    target: '/home/me/.codex/hooks',
+  });
+  assert.deepEqual(parseArgs(['answer-waiter', '--target', '/tmp/hooks'], '/home/me'), {
+    names: ['answer-waiter'],
+    target: '/tmp/hooks',
+  });
+});
