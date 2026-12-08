@@ -261,9 +261,20 @@ How it behaves:
 
 When you assign a task to an agent's token in Living Spec, an idle Claude Code
 session on that token can pick it up without being told. After each turn this
-hook waits in the background for newly assigned tasks and wakes the session
-with their titles. The session decides whether to take one with
-`TakeAssignment`. The session has to stay open.
+hook waits in the background for newly assigned tasks. What happens next
+depends on where the task is:
+
+- **In a document the session has worked on this session:** it wakes the
+  session with the task's title. The session decides whether to take it with
+  `TakeAssignment`. A session that hasn't touched any document yet counts every
+  document as its own.
+- **In any other document:** it doesn't wake the session. The next time you
+  write to that session, the task is added to the context once, so the session
+  can mention it or take it, or leave it.
+- **Nobody took it for 30 minutes:** exactly one waiting session on the
+  machine wakes to decide. If it leaves the task, the task shows in Needs you
+  for the agent's owner and the document's admins, with an Assign menu for a
+  person or another agent.
 
 ```bash
 node install.mjs assignment-waiter
@@ -271,13 +282,16 @@ node install.mjs assignment-waiter
 
 Then merge the `hooks` block from
 [`settings/assignment-waiter.settings.json`](./settings/assignment-waiter.settings.json)
-into `~/.claude/settings.json` and restart Claude Code.
+into `~/.claude/settings.json` and restart Claude Code. It registers the same
+script for `Stop` (the background wait) and `UserPromptSubmit` (the list of
+tasks set aside).
 
 - One waiter runs per session, for up to a day.
 - It reports tasks assigned after the session started waiting; earlier ones
   show through `ListAssignments`.
-- With several sessions on one token, each is woken and the first to call
-  `TakeAssignment` gets the task.
+- A task someone already took wakes nobody.
+- "Worked on" means the session called a Living Spec tool with that document's
+  id; the hook reads this from the session's transcript.
 
 ## LogRun after shipping
 

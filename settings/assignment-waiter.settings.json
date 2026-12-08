@@ -12,6 +12,16 @@
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.claude/hooks/livingspec-assignment-waiter.mjs\""
+          }
+        ]
+      }
     ]
   }
 }
