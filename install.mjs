@@ -14,16 +14,27 @@ const hookFile = name => {
   throw new Error(`No hook named ${name} in ${hooksDir}`);
 };
 
+const importsOf = file =>
+  [...fs.readFileSync(path.join(hooksDir, file), 'utf8').matchAll(/from\s+'(\.\/[\w./-]+\.mjs)'/g)].map(
+    ([, specifier]) => path.posix.join(path.posix.dirname(file), specifier),
+  );
+
+const packageFilesBeside = file => {
+  const folder = path.posix.dirname(file);
+  return folder === '.'
+    ? []
+    : ['LICENSE', 'package.json']
+        .map(name => `${folder}/${name}`)
+        .filter(candidate => fs.existsSync(path.join(hooksDir, candidate)));
+};
+
 export function withDependencies(files) {
   const needed = new Set();
   const visit = file => {
     if (needed.has(file)) return;
     needed.add(file);
-    if (!file.endsWith('.mjs')) return;
-    const source = fs.readFileSync(path.join(hooksDir, file), 'utf8');
-    for (const [, dependency] of source.matchAll(/from\s+'\.\/([\w.-]+\.mjs)'/g)) {
-      visit(dependency);
-    }
+    packageFilesBeside(file).forEach(extra => needed.add(extra));
+    if (file.endsWith('.mjs')) importsOf(file).forEach(visit);
   };
   files.forEach(visit);
   return [...needed].sort();
@@ -39,10 +50,13 @@ export function install({ names, target }) {
   const kitFiles = fs.readdirSync(hooksDir);
   const requested = names.length
     ? names.map(hookFile)
-    : kitFiles.filter(file => fs.existsSync(path.join(target, file)));
+    : kitFiles.filter(
+        file => fs.statSync(path.join(hooksDir, file)).isFile() && fs.existsSync(path.join(target, file)),
+      );
   const files = withDependencies(requested);
   fs.mkdirSync(target, { recursive: true });
   for (const file of files) {
+    fs.mkdirSync(path.dirname(path.join(target, file)), { recursive: true });
     fs.copyFileSync(path.join(hooksDir, file), path.join(target, file));
   }
   return {

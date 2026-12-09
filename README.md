@@ -66,6 +66,16 @@ cd mcp-writeback-kit
 
 The Node hooks below install with `node install.mjs <hook>`, which copies the hook and every file it imports to `~/.claude/hooks/` (`--codex` for `~/.codex/hooks/`, `--target <dir>` for anywhere else) and names the settings file to merge. After a `git pull`, run `node install.mjs` with no names to refresh the kit hooks you already have, along with any file they newly need.
 
+The waiting hooks (answer, assignment and Codex answer) share [`@dylans/agent-wake-engine`](https://www.npmjs.com/package/@dylans/agent-wake-engine) for their locks, state files and waking. The kit carries a copy of version 0.1.0 in `hooks/livingspec-wake-engine/`, and the installer copies that folder with the hooks, so you need no `npm install`. To move to a newer version:
+
+```bash
+npm pack @dylans/agent-wake-engine@<version>
+tar xzf dylans-agent-wake-engine-<version>.tgz
+cp package/*.mjs package/LICENSE package/package.json hooks/livingspec-wake-engine/
+rm -r package dylans-agent-wake-engine-<version>.tgz
+npm test
+```
+
 ### 1. The skill (recommended)
 
 Copy the skill into your skills directory:

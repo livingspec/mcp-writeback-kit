@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { claimLock, releaseLock } from './process-lock.mjs';
+import {
+  isMainModule,
+  readHookInput,
+  stateFiles,
+  wakeSession,
+} from './livingspec-wake-engine/index.mjs';
 import {
   livingSpecConnection,
   serverNameOf,
@@ -106,16 +108,10 @@ export async function waitForAnswer({
   return null;
 }
 
-const lockFor = (sessionId, questionId) =>
-  path.join(
-    os.tmpdir(),
-    `livingspec-answer-${`${sessionId}-${questionId}`.replace(/[^\w-]/g, '_')}`,
-  );
+const answerLocks = stateFiles({ pattern: 'livingspec-answer-{id}' });
 
-const readStdin = () => parsed(fs.readFileSync(0, 'utf8') || '{}') ?? {};
-
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const input = readStdin();
+if (isMainModule(import.meta.url)) {
+  const input = readHookInput();
   const question = askedQuestion(input);
   const connection = livingSpecConnection({
     cwd: input.cwd ?? process.cwd(),
@@ -124,8 +120,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!connection || !question || question.status !== 'open') {
     process.exit(0);
   }
-  const lock = lockFor(input.session_id ?? 'session', question.id);
-  if (!claimLock(lock)) {
+  const lockId = `${input.session_id ?? 'session'}-${question.id}`;
+  if (!answerLocks.claimLock('lock', lockId)) {
     process.exit(0);
   }
   const settled = await waitForAnswer({
@@ -134,9 +130,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     questionId: question.id,
     giveUpAt: Date.now() + giveUpAfterMs,
   });
-  releaseLock(lock);
+  answerLocks.releaseLock('lock', lockId);
   if (settled?.status === 'answered') {
-    process.stderr.write(`${wakeMessage(settled)}\n`);
-    process.exit(2);
+    wakeSession(wakeMessage(settled));
   }
 }

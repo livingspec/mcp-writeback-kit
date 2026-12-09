@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { claimDecision } from '../hooks/livingspec-wake-engine/index.mjs';
 import {
   addElsewhere,
-  claimDecision,
+  assignmentFiles,
   documentsTouched,
   elsewhereMessage,
   readElsewhere,
@@ -78,12 +79,22 @@ test('a session that has touched no document still wakes for everything', () => 
 
 test('keeps one entry per task in the elsewhere list', () =>
   withDir(dir => {
-    const file = path.join(dir, 'elsewhere');
-    addElsewhere(file, [assignment('1', 'doc-z')]);
-    addElsewhere(file, [assignment('1', 'doc-z'), assignment('2', 'doc-y')]);
+    const files = assignmentFiles(dir);
+    addElsewhere(files, 'session-1', [assignment('1', 'doc-z')]);
+    addElsewhere(files, 'session-1', [
+      assignment('1', 'doc-z'),
+      assignment('2', 'doc-y'),
+    ]);
 
+    assert.deepEqual(fs.readdirSync(dir), [
+      'livingspec-assignments-elsewhere-session-1',
+    ]);
     assert.deepEqual(
-      readElsewhere(file).map(item => [item.taskId, item.shown, item.decided]),
+      readElsewhere(files, 'session-1').map(item => [
+        item.taskId,
+        item.shown,
+        item.decided,
+      ]),
       [
         ['1', false, false],
         ['2', false, false],
@@ -108,9 +119,11 @@ test('a task becomes unclaimed after 30 minutes unless already decided', () => {
 
 test('only one session gets to decide an unclaimed task', () =>
   withDir(dir => {
-    assert.equal(claimDecision('task-1', dir), true);
-    assert.equal(claimDecision('task-1', dir), false);
-    assert.equal(claimDecision('task-2', dir), true);
+    const files = assignmentFiles(dir);
+    assert.equal(claimDecision(files, 'task-1'), true);
+    assert.equal(claimDecision(files, 'task-1'), false);
+    assert.equal(claimDecision(files, 'task-2'), true);
+    assert.ok(fs.existsSync(path.join(dir, 'livingspec-assignments-decider-task-1')));
   }));
 
 test('stops waiting when the token is refused', async () => {

@@ -1,8 +1,12 @@
 #!/usr/bin/env node
-import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { askedQuestion, wakeMessage } from './livingspec-answer-waiter.mjs';
+import {
+  isMainModule,
+  readHookInput,
+  stateFiles,
+} from './livingspec-wake-engine/index.mjs';
 import {
   livingSpecConnection,
   serverNameOf,
@@ -13,46 +17,25 @@ const defaultStopWaitSeconds = 3300;
 const questionLifetimeMs = 24 * 60 * 60 * 1000;
 const retryAfterMs = 15 * 1000;
 
-const parsed = text => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-};
+const pendingQuestions = () =>
+  stateFiles({
+    dir:
+      process.env.LIVINGSPEC_CODEX_STATE_DIR ??
+      path.join(os.homedir(), '.cache', 'livingspec'),
+    pattern: 'codex-questions-{id}.json',
+  });
 
-const stateDir = () =>
-  process.env.LIVINGSPEC_CODEX_STATE_DIR ??
-  path.join(os.homedir(), '.cache', 'livingspec');
-
-const pendingFile = sessionId =>
-  path.join(
-    stateDir(),
-    `codex-questions-${String(sessionId).replace(/[^\w-]/g, '_')}.json`,
-  );
-
-export function readPending(sessionId) {
-  const file = pendingFile(sessionId);
-  return (fs.existsSync(file) && parsed(fs.readFileSync(file, 'utf8'))) || [];
-}
-
-const writePending = (sessionId, questions) => {
-  fs.mkdirSync(stateDir(), { recursive: true });
-  fs.writeFileSync(pendingFile(sessionId), JSON.stringify(questions));
-};
+export const readPending = sessionId =>
+  pendingQuestions().readList('pending', sessionId);
 
 export function addPending(sessionId, question) {
-  writePending(sessionId, [
-    ...readPending(sessionId).filter(pending => pending.id !== question.id),
-    question,
-  ]);
+  const files = pendingQuestions();
+  files.removeFromList('pending', sessionId, [question.id]);
+  files.addToList('pending', sessionId, [question]);
 }
 
 export function removePending(sessionId, ids) {
-  writePending(
-    sessionId,
-    readPending(sessionId).filter(pending => !ids.includes(pending.id)),
-  );
+  pendingQuestions().removeFromList('pending', sessionId, ids);
 }
 
 export const liveQuestions = (questions, now = Date.now()) =>
@@ -160,8 +143,8 @@ async function onStop(input, sessionId) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const input = parsed(fs.readFileSync(0, 'utf8') || '{}') ?? {};
+if (isMainModule(import.meta.url)) {
+  const input = readHookInput();
   const sessionId = input.session_id ?? 'session';
   const event = process.argv[2] ?? input.hook_event_name;
   if (event === 'stop' || event === 'Stop') {

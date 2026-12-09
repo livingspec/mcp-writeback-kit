@@ -5,6 +5,29 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { install, parseArgs } from '../install.mjs';
 
+const engineFiles = [
+  'livingspec-wake-engine/LICENSE',
+  'livingspec-wake-engine/claims.mjs',
+  'livingspec-wake-engine/digest.mjs',
+  'livingspec-wake-engine/green.mjs',
+  'livingspec-wake-engine/index.mjs',
+  'livingspec-wake-engine/lock.mjs',
+  'livingspec-wake-engine/mailbox.mjs',
+  'livingspec-wake-engine/package.json',
+  'livingspec-wake-engine/scope.mjs',
+  'livingspec-wake-engine/sessions.mjs',
+  'livingspec-wake-engine/state.mjs',
+  'livingspec-wake-engine/takeover.mjs',
+  'livingspec-wake-engine/time.mjs',
+  'livingspec-wake-engine/wake.mjs',
+];
+
+const installed = target =>
+  fs
+    .readdirSync(target, { recursive: true })
+    .filter(file => fs.statSync(path.join(target, file)).isFile())
+    .sort();
+
 const withTarget = run => {
   const target = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-install-'));
   try {
@@ -20,10 +43,10 @@ test('installing a hook copies the files it imports', () =>
     assert.deepEqual(files, [
       'livingspec-answer-waiter.mjs',
       'livingspec-connection.mjs',
-      'process-lock.mjs',
+      ...engineFiles,
     ]);
     assert.deepEqual(settings, ['settings/answer-waiter.settings.json']);
-    assert.deepEqual(fs.readdirSync(target).sort(), files);
+    assert.deepEqual(installed(target), files);
   }));
 
 test('with no names, refreshes the kit hooks already installed and what they now import', () =>
@@ -34,7 +57,7 @@ test('with no names, refreshes the kit hooks already installed and what they now
     assert.deepEqual(files, [
       'livingspec-assignment-waiter.mjs',
       'livingspec-connection.mjs',
-      'process-lock.mjs',
+      ...engineFiles,
     ]);
     assert.notEqual(fs.readFileSync(path.join(target, 'livingspec-assignment-waiter.mjs'), 'utf8'), 'old');
     assert.equal(fs.readFileSync(path.join(target, 'someone-elses-hook.mjs'), 'utf8'), 'keep');
@@ -44,7 +67,7 @@ test('the Codex answer waiter brings the Claude waiter it imports', () =>
   withTarget(target => {
     const { files } = install({ names: ['codex-answer-waiter'], target });
     assert.ok(files.includes('livingspec-answer-waiter.mjs'));
-    assert.ok(files.includes('process-lock.mjs'));
+    assert.ok(files.includes('livingspec-wake-engine/index.mjs'));
   }));
 
 test('an unknown hook name fails without copying anything', () =>

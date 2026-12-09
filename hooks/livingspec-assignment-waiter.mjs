@@ -1,8 +1,16 @@
 #!/usr/bin/env node
-import fs from 'node:fs';
 import os from 'node:os';
-import path from 'node:path';
-import { claimLock, releaseLock } from './process-lock.mjs';
+import {
+  addPromptContext,
+  claimDecision,
+  isMainModule,
+  overdueItems,
+  readHookInput,
+  readTranscript,
+  stateFiles,
+  touchedItems,
+  wakeSession,
+} from './livingspec-wake-engine/index.mjs';
 import { livingSpecConnection } from './livingspec-connection.mjs';
 
 const pollSeconds = 30;
@@ -45,38 +53,12 @@ export function unclaimedMessage(item) {
   ].join('\n');
 }
 
-const toolUses = entry => {
-  const content = entry?.message?.content;
-  return Array.isArray(content)
-    ? content.filter(part => part?.type === 'tool_use')
-    : [];
-};
-
-export function documentsTouched(transcript) {
-  const touched = new Set();
-  for (const line of String(transcript).split('\n')) {
-    if (!line.includes('documentId')) {
-      continue;
-    }
-    let entry;
-    try {
-      entry = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    for (const use of toolUses(entry)) {
-      const documentId = use.input?.documentId;
-      if (
-        /livingspec/i.test(String(use.name)) &&
-        typeof documentId === 'string' &&
-        documentId
-      ) {
-        touched.add(documentId);
-      }
-    }
-  }
-  return touched;
-}
+export const documentsTouched = transcript =>
+  touchedItems(
+    transcript,
+    use => (/livingspec/i.test(use.name) ? use.input.documentId : []),
+    { lineHint: 'documentId' },
+  );
 
 export function sortAssignments(assignments, touched) {
   const own = [];
@@ -91,14 +73,12 @@ export function sortAssignments(assignments, touched) {
   return { own, elsewhere };
 }
 
-export function unclaimedItems(items, now, afterMs = unclaimedAfterMs) {
-  return items.filter(
-    item =>
-      !item.decided &&
-      item.assignedAt &&
-      now - Date.parse(item.assignedAt) >= afterMs,
-  );
-}
+export const unclaimedItems = (items, now, afterMs = unclaimedAfterMs) =>
+  overdueItems(items, now, {
+    afterMs,
+    at: item => item.assignedAt,
+    done: item => item.decided,
+  });
 
 const pauseFor = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -167,114 +147,51 @@ export async function stillOpen({ apiUrl, token, item }) {
   }
 }
 
-const safe = value => String(value).replace(/[^\w-]/g, '_');
+export const assignmentFiles = (dir = os.tmpdir()) =>
+  stateFiles({ dir, pattern: 'livingspec-assignments-{kind}-{id}' });
 
-export const fileFor = (kind, id, directory = os.tmpdir()) =>
-  path.join(directory, `livingspec-assignments-${kind}-${safe(id)}`);
+const byTask = item => item.taskId;
 
-export function claimDecision(taskId, directory = os.tmpdir()) {
-  try {
-    fs.writeFileSync(fileFor('decider', taskId, directory), String(process.pid), {
-      flag: 'wx',
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
+export const readElsewhere = (files, sessionId) =>
+  files.readList('elsewhere', sessionId);
 
-export function readElsewhere(file) {
-  try {
-    const items = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return Array.isArray(items) ? items : [];
-  } catch {
-    return [];
-  }
-}
-
-export function addElsewhere(file, assignments) {
-  const items = readElsewhere(file);
-  const known = new Set(items.map(item => item.taskId));
-  for (const assignment of assignments) {
-    if (!known.has(assignment.taskId)) {
-      items.push({
-        taskId: assignment.taskId,
-        title: assignment.title,
-        documentId: assignment.documentId,
-        documentTitle: assignment.documentTitle,
-        assignedAt: assignment.assignedAt,
-        shown: false,
-        decided: false,
-      });
-    }
-  }
-  fs.writeFileSync(file, JSON.stringify(items));
-  return items;
-}
-
-const updateElsewhere = (file, taskIds, change) => {
-  const ids = new Set(taskIds);
-  const items = readElsewhere(file).map(item =>
-    ids.has(item.taskId) ? { ...item, ...change } : item,
+export const addElsewhere = (files, sessionId, assignments) =>
+  files.addToList(
+    'elsewhere',
+    sessionId,
+    assignments.map(assignment => ({
+      taskId: assignment.taskId,
+      title: assignment.title,
+      documentId: assignment.documentId,
+      documentTitle: assignment.documentTitle,
+      assignedAt: assignment.assignedAt,
+      shown: false,
+      decided: false,
+    })),
+    byTask,
   );
-  fs.writeFileSync(file, JSON.stringify(items));
-};
 
-const readSince = (file, fallback) => {
-  const saved = Number(
-    fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '',
-  );
-  return Number.isFinite(saved) && saved > 0 ? saved : fallback;
-};
+const markElsewhere = (files, sessionId, taskIds, change) =>
+  files.updateList('elsewhere', sessionId, taskIds, change, byTask);
 
-const readStdin = () => {
-  try {
-    return JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
-  } catch {
-    return {};
-  }
-};
-
-const readTranscript = file => {
-  try {
-    return file ? fs.readFileSync(file, 'utf8') : '';
-  } catch {
-    return '';
-  }
-};
-
-function showElsewhere(input) {
-  const file = fileFor('elsewhere', input.session_id);
-  const unseen = readElsewhere(file).filter(
+function showElsewhere(sessionId, files) {
+  const unseen = readElsewhere(files, sessionId).filter(
     item => !item.shown && !item.decided,
   );
   if (unseen.length === 0) {
     return;
   }
-  updateElsewhere(
-    file,
-    unseen.map(item => item.taskId),
-    { shown: true },
-  );
-  process.stdout.write(
-    JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: 'UserPromptSubmit',
-        additionalContext: elsewhereMessage(unseen),
-      },
-    }),
-  );
+  markElsewhere(files, sessionId, unseen.map(byTask), { shown: true });
+  addPromptContext(elsewhereMessage(unseen));
 }
 
-async function waitInBackground(input, connection) {
-  const lock = fileFor('lock', input.session_id);
-  if (!claimLock(lock)) {
+async function waitInBackground(input, connection, files) {
+  const sessionId = input.session_id;
+  if (!files.claimLock('lock', sessionId)) {
     return;
   }
-  const sinceFile = fileFor('since', input.session_id);
-  const elsewhereFile = fileFor('elsewhere', input.session_id);
-  let after = readSince(sinceFile, Date.now());
-  fs.writeFileSync(sinceFile, String(after));
+  let after = files.readSince(sessionId, Date.now());
+  files.writeSince(sessionId, after);
   const giveUpAt = Date.now() + giveUpAfterMs;
   let wake;
   while (!wake && Date.now() < giveUpAt) {
@@ -292,48 +209,51 @@ async function waitInBackground(input, connection) {
         after,
         ...assignments.map(assignment => Date.parse(assignment.assignedAt)),
       );
-      fs.writeFileSync(sinceFile, String(after));
+      files.writeSince(sessionId, after);
       const touched = documentsTouched(readTranscript(input.transcript_path));
       const { own, elsewhere } = sortAssignments(assignments, touched);
       if (elsewhere.length) {
-        addElsewhere(elsewhereFile, elsewhere);
+        addElsewhere(files, sessionId, elsewhere);
       }
       if (own.length) {
         wake = wakeMessage(own);
         break;
       }
     }
-    for (const item of unclaimedItems(readElsewhere(elsewhereFile), Date.now())) {
-      updateElsewhere(elsewhereFile, [item.taskId], { decided: true });
+    for (const item of unclaimedItems(
+      readElsewhere(files, sessionId),
+      Date.now(),
+    )) {
+      markElsewhere(files, sessionId, [item.taskId], { decided: true });
       if (
         (await stillOpen({
           apiUrl: connection.apiUrl,
           token: connection.token,
           item,
         })) &&
-        claimDecision(item.taskId)
+        claimDecision(files, item.taskId)
       ) {
         wake = unclaimedMessage(item);
         break;
       }
     }
   }
-  releaseLock(lock);
+  files.releaseLock('lock', sessionId);
   if (wake) {
-    process.stderr.write(`${wake}\n`);
-    process.exit(2);
+    wakeSession(wake);
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const input = readStdin();
+if (isMainModule(import.meta.url)) {
+  const input = readHookInput();
   const connection = livingSpecConnection({ cwd: input.cwd ?? process.cwd() });
   if (!connection || !input.session_id) {
     process.exit(0);
   }
+  const files = assignmentFiles();
   if (input.hook_event_name === 'UserPromptSubmit') {
-    showElsewhere(input);
+    showElsewhere(input.session_id, files);
   } else {
-    await waitInBackground(input, connection);
+    await waitInBackground(input, connection, files);
   }
 }
