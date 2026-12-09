@@ -53,8 +53,54 @@ test('merges, publishes and Kargo promotions count as shipping; dry runs and rea
   assert.equal(shipped({ command: 'grep -n "git push" README.md' }), null);
   assert.equal(shippedWork({ name: 'Write', input: { content: 'kargo promote' } }), null);
   assert.equal(
-    shippedWork({ name: 'mcp__claude-in-chrome__navigate', input: { url: 'https://kargo.example.com/project/app/stage/prod?promote=1' } }),
-    'Kargo promotion',
+    shippedWork({
+      name: 'mcp__claude-in-chrome__navigate',
+      input: { url: 'https://kargo.example.com/project/app/promote/freight/abc123/stage/api-prod' },
+    }),
+    'Kargo promotion to api-prod',
+  );
+  assert.equal(
+    shippedWork({
+      name: 'mcp__claude-in-chrome__browser_batch',
+      input: { actions: [{ name: 'navigate', input: { url: 'https://kargo.example.com/project/app/promote/freight/abc123/stage/app-qa' } }] },
+    }),
+    'Kargo promotion to app-qa',
+  );
+  assert.equal(
+    shipped({ command: 'kargo promote --project app --freight abc123 --stage api-prod' }),
+    'Kargo promotion to api-prod',
   );
   assert.ok(shippedWork({ name: 'mcp__flipr__deploy', input: { env: 'prod' } }, /flipr__deploy/));
+});
+
+test('text that only mentions a promotion is not one', () => {
+  assert.equal(
+    shippedWork({
+      name: 'mcp__livingspec__LogRun',
+      input: { next: 'Dylan promotes foiled-goose to api-prod in Kargo' },
+    }),
+    null,
+  );
+  assert.equal(
+    shippedWork({
+      name: 'mcp__livingspec__AskQuestion',
+      input: { question: 'The hooks misfire when a note mentions a Kargo promotion' },
+    }),
+    null,
+  );
+  assert.equal(
+    shippedWork({
+      name: 'mcp__livingspec__UpsertSection',
+      input: { markdown: 'https://kargo.example.com/project/app/promote/freight/abc/stage/api-prod' },
+    }),
+    null,
+  );
+  assert.equal(
+    shippedWork({ name: 'mcp__livingspec__LogRun', input: { summary: 'flipr__deploy' } }, /flipr__deploy/),
+    null,
+  );
+  assert.equal(
+    shippedWork({ name: 'SendMessage', input: { message: 'kargo promote --stage api-prod' } }),
+    null,
+  );
 });

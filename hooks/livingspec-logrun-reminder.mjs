@@ -26,19 +26,42 @@ const extraPattern = () =>
     : null;
 
 const isLogRun = name => /^mcp__.*livingspec.*__LogRun$/i.test(name);
+const isLivingSpecTool = name => /^mcp__.*livingspec.*__/i.test(name ?? '');
+const isBrowserTool = name =>
+  /^mcp__.*(chrome|browser|devtools|playwright)/i.test(name ?? '');
+
+const kargoPromotePage = /kargo[^"\s]*\/promote\/[^"\s]*\/stage\/([\w-]+)/i;
+const kargoPromoteCommand = /^kargo\s+promote\b.*?--stage[=\s]+([\w-]+)/;
+
+export const actionsIn = toolUse => {
+  if (toolUse.name === 'Bash') {
+    return commandsIn(String(toolUse.input?.command ?? ''));
+  }
+  return isBrowserTool(toolUse.name) ? [JSON.stringify(toolUse.input ?? {})] : [];
+};
+
+export function promotedStage(toolUse) {
+  for (const action of actionsIn(toolUse)) {
+    const found =
+      action.match(kargoPromotePage) ?? action.match(kargoPromoteCommand);
+    if (found) return found[1];
+  }
+  return null;
+}
 
 export function shippedWork(toolUse, extra = extraPattern()) {
-  const input = JSON.stringify(toolUse.input ?? {});
+  const stage = promotedStage(toolUse);
+  if (stage) return `Kargo promotion to ${stage}`;
   if (toolUse.name === 'Bash') {
     const shipped = commandsIn(String(toolUse.input?.command ?? '')).find(command =>
       shippingCommands.some(pattern => pattern.test(command)),
     );
     if (shipped) return shipped.slice(0, 100);
   }
-  if (!toolUse.name?.startsWith('mcp__')) return null;
-  if (/kargo/i.test(input) && /promot/i.test(input)) {
-    return 'Kargo promotion';
+  if (!toolUse.name?.startsWith('mcp__') || isLivingSpecTool(toolUse.name)) {
+    return null;
   }
+  const input = JSON.stringify(toolUse.input ?? {});
   if (extra?.test(`${toolUse.name} ${input}`)) {
     return `${toolUse.name} ${input.slice(0, 80)}`;
   }

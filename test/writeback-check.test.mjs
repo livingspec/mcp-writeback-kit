@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import {
   decisionReminder,
+  isRelease,
   missingWriteback,
   stopReason,
 } from '../hooks/livingspec-writeback-check.mjs';
@@ -77,4 +78,34 @@ test('the hook stays quiet when the stop hook is already active', () => {
   const run = input =>
     spawnSync('node', [hook, 'stop'], { input: JSON.stringify(input), encoding: 'utf8' }).stdout;
   assert.equal(run({ transcript_path: transcript, stop_hook_active: true, cwd: dir }), '');
+});
+
+test('by default only opening a Kargo promote page for a -prod stage, or running kargo promote to one, is a release', () => {
+  const defaults = { releasePattern: null };
+  const opened = stage => ({
+    name: 'mcp__claude-in-chrome__navigate',
+    input: { url: `https://kargo.example.com/project/app/promote/freight/abc/stage/${stage}` },
+  });
+  assert.equal(isRelease(opened('api-prod'), defaults), true);
+  assert.equal(isRelease(opened('api-qa'), defaults), false);
+  assert.equal(
+    isRelease({ name: 'Bash', input: { command: 'kargo promote --project app --freight abc --stage app-prod' } }, defaults),
+    true,
+  );
+  assert.equal(
+    isRelease({ name: 'mcp__livingspec__LogRun', input: { next: 'Dylan promotes foiled-goose to api-prod in Kargo' } }, defaults),
+    false,
+  );
+  assert.equal(
+    isRelease({ name: 'mcp__livingspec__AskQuestion', input: { question: `Open ${opened('api-prod').input.url}?` } }, defaults),
+    false,
+  );
+});
+
+test('a custom release pattern is matched against actions, not against text written into Living Spec', () => {
+  assert.equal(isRelease(promoted, settings), true);
+  assert.equal(
+    isRelease({ name: 'mcp__livingspec__LogRun', input: { summary: 'Promotes app 0.0.12 to app-prod' } }, settings),
+    false,
+  );
 });

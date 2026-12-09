@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import { livingSpecConnection } from './livingspec-connection.mjs';
-import { toolUsesIn } from './livingspec-logrun-reminder.mjs';
+import {
+  actionsIn,
+  promotedStage,
+  toolUsesIn,
+} from './livingspec-logrun-reminder.mjs';
 
-const defaultReleasePattern =
-  /promotes?\b[^"]*\bto\s+[\w-]+-prod\b|kargo[^"]*\/promote\/[^"]*-prod\b/i;
 const defaultDetailOffer = /\b(inline|markdown file|pdf file|skip)\b/i;
 const pageWriteTool =
   /^mcp__.*livingspec.*__(UpsertSection|AppendToPage|UpdatePage|ImportMarkdownChanges|CreatePage)$/i;
@@ -14,7 +16,7 @@ const fromEnv = (name, fallback) =>
 
 export const settingsFromEnv = () => ({
   changelogDocumentId: process.env.LIVINGSPEC_CHANGELOG_DOC || null,
-  releasePattern: fromEnv('LIVINGSPEC_RELEASE_PATTERN', defaultReleasePattern),
+  releasePattern: fromEnv('LIVINGSPEC_RELEASE_PATTERN', null),
   detailOffer: fromEnv('LIVINGSPEC_DECISION_SKIP', defaultDetailOffer),
 });
 
@@ -36,8 +38,9 @@ const settlesChatDecision = use =>
   );
 
 export const isRelease = (use, { releasePattern } = settingsFromEnv()) =>
-  Boolean(use.name?.startsWith('mcp__')) &&
-  releasePattern.test(`${use.name} ${JSON.stringify(use.input ?? {})}`);
+  releasePattern
+    ? actionsIn(use).some(action => releasePattern.test(action))
+    : /-prod$/.test(promotedStage(use) ?? '');
 
 const writesChangelog = (use, changelogDocumentId) =>
   pageWriteTool.test(use.name ?? '') &&

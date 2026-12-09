@@ -353,7 +353,7 @@ into `~/.claude/settings.json`, and put your changelog document id in `LIVINGSPE
 
 Good to know:
 
-- A release is a tool call matching `LIVINGSPEC_RELEASE_PATTERN`, a regular expression over the tool name and its input. By default that's a Kargo promotion to a `-prod` stage.
+- A release is opening a Kargo promote page for a `-prod` stage in a browser tool, or running `kargo promote` to one. Set `LIVINGSPEC_RELEASE_PATTERN` to a regular expression to count something else; it is matched against browser tool calls and shell commands only. Text written into Living Spec, such as a LogRun note that mentions a promotion, never counts.
 - Questions about how to hand over detail aren't decisions. `LIVINGSPEC_DECISION_SKIP` names their option labels (default: Inline, Markdown file, PDF file, Skip).
 - A cancel reason starting "Withdrawn:" also settles a decision, for a question that no longer applies.
 
