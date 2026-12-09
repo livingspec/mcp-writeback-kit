@@ -325,6 +325,28 @@ Merge the `hooks` block from
 [`settings/needs-you-check.settings.json`](./settings/needs-you-check.settings.json)
 into `~/.claude/settings.json`, then change `LIVINGSPEC_NEEDS_YOU_MARKER` in it. The first capture group is the ask. Asks matching `LIVINGSPEC_NEEDS_YOU_SKIP` (default `^nothing`) are ignored.
 
+## Decisions and releases that reach Living Spec
+
+When you decide something in the chat, the decision should also be in Living Spec, where your team and your phone can see it. When a release goes out, the changelog should say what changed. This Claude Code hook checks both:
+
+- Right after you answer a question in chat (`AskUserQuestion`), it reminds the agent to record it: `AskQuestion` on the document the work belongs to, then `CancelQuestion` with "Answered in chat: <the decision>".
+- At the end of a turn, it blocks while a chat decision has no such record.
+- If you set `LIVINGSPEC_CHANGELOG_DOC` to your changelog document's id, it also blocks when a release has no write to that document after it.
+
+```bash
+node install.mjs writeback-check
+```
+
+Merge the `hooks` block from
+[`settings/writeback-check.settings.json`](./settings/writeback-check.settings.json)
+into `~/.claude/settings.json`, and put your changelog document id in `LIVINGSPEC_CHANGELOG_DOC` if you want the release check.
+
+Good to know:
+
+- A release is a tool call matching `LIVINGSPEC_RELEASE_PATTERN`, a regular expression over the tool name and its input. By default that's a Kargo promotion to a `-prod` stage.
+- Questions about how to hand over detail aren't decisions. `LIVINGSPEC_DECISION_SKIP` names their option labels (default: Inline, Markdown file, PDF file, Skip).
+- A cancel reason starting "Withdrawn:" also settles a decision, for a question that no longer applies.
+
 ## Codex, Gemini CLI and Cursor
 
 `hooks/livingspec-agent-hooks.mjs` brings two Living Spec hooks to these agents:

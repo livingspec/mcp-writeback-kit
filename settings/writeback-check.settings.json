@@ -1,0 +1,28 @@
+{
+  "_comment": "Living Spec write-back check. Right after you answer a question in chat (AskUserQuestion), it reminds the agent to record the decision in Living Spec: an AskQuestion, then CancelQuestion with \"Answered in chat: ...\". At the end of a turn it blocks while a chat decision has no such record. Set LIVINGSPEC_CHANGELOG_DOC to a changelog document id to also block when a release has no changelog write after it; LIVINGSPEC_RELEASE_PATTERN (a regular expression over the tool name and input) says what counts as a release, by default a Kargo promotion to a -prod stage. LIVINGSPEC_DECISION_SKIP names option labels of questions that are not decisions (default: Inline, Markdown file, PDF file, Skip). Merge this 'hooks' block into your ~/.claude/settings.json, then run: node install.mjs writeback-check",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$HOME/.claude/hooks/livingspec-writeback-check.mjs\" post",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "LIVINGSPEC_CHANGELOG_DOC='' node \"$HOME/.claude/hooks/livingspec-writeback-check.mjs\" stop",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
