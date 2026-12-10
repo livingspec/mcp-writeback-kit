@@ -9,6 +9,12 @@ import {
   livingSpecConnection,
   serverNameOf,
 } from './livingspec-connection.mjs';
+import {
+  pollReports,
+  quietPolls,
+  reportCrashes,
+  statusError,
+} from './livingspec-error-report.mjs';
 
 const pollSeconds = 30;
 const giveUpAfterMs = 24 * 60 * 60 * 1000;
@@ -69,12 +75,15 @@ export function wakeMessage(question) {
 
 const pauseFor = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+const questionRequest = 'GET /mcp/questions';
+
 export async function waitForAnswer({
   apiUrl,
   token,
   questionId,
   giveUpAt,
   pause = pauseFor,
+  polls = quietPolls,
 }) {
   const url = `${apiUrl}/mcp/questions/${encodeURIComponent(questionId)}?waitSeconds=${pollSeconds}`;
   while (Date.now() < giveUpAt) {
@@ -85,17 +94,23 @@ export async function waitForAnswer({
         headers: { authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout((pollSeconds + 15) * 1000),
       });
-    } catch {
+    } catch (error) {
+      polls.retrying(error, `fetch:${error?.name}`);
       await pause(retryAfterMs);
       continue;
+    }
+    if (response.status >= 500) {
+      polls.retrying(statusError(response.status, questionRequest), `status:${response.status}`);
     }
     if (response.status === 429 || response.status >= 500) {
       await pause(retryAfterMs);
       continue;
     }
     if (!response.ok) {
+      await polls.stopped(response.status);
       return null;
     }
+    polls.succeeded();
     const question = await response.json();
     if (question.status !== 'open') {
       return question;
@@ -111,6 +126,7 @@ export async function waitForAnswer({
 const answerLocks = stateFiles({ pattern: 'livingspec-answer-{id}' });
 
 if (isMainModule(import.meta.url)) {
+  const reporter = reportCrashes('answer-waiter');
   const input = readHookInput();
   const question = askedQuestion(input);
   const connection = livingSpecConnection({
@@ -129,6 +145,7 @@ if (isMainModule(import.meta.url)) {
     token: connection.token,
     questionId: question.id,
     giveUpAt: Date.now() + giveUpAfterMs,
+    polls: pollReports(reporter, { request: questionRequest }),
   });
   answerLocks.releaseLock('lock', lockId);
   if (settled?.status === 'answered') {

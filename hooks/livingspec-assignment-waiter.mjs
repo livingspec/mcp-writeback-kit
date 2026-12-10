@@ -12,6 +12,12 @@ import {
   wakeSession,
 } from './livingspec-wake-engine/index.mjs';
 import { livingSpecConnection } from './livingspec-connection.mjs';
+import {
+  pollReports,
+  quietPolls,
+  reportCrashes,
+  statusError,
+} from './livingspec-error-report.mjs';
 
 const pollSeconds = 30;
 const giveUpAfterMs = 24 * 60 * 60 * 1000;
@@ -82,6 +88,8 @@ export const unclaimedItems = (items, now, afterMs = unclaimedAfterMs) =>
 
 const pauseFor = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+const assignmentsRequest = 'GET /mcp/assignments';
+
 async function fetchAssignments({ apiUrl, token, after, waitSeconds }) {
   const url = `${apiUrl}/mcp/assignments?waitSeconds=${waitSeconds}&after=${encodeURIComponent(new Date(after).toISOString())}`;
   return fetch(url, {
@@ -97,23 +105,30 @@ export async function waitForAssignments({
   giveUpAt,
   pause = pauseFor,
   waitSeconds = pollSeconds,
+  polls = quietPolls,
 }) {
   while (Date.now() < giveUpAt) {
     const startedAt = Date.now();
     let response;
     try {
       response = await fetchAssignments({ apiUrl, token, after, waitSeconds });
-    } catch {
+    } catch (error) {
+      polls.retrying(error, `fetch:${error?.name}`);
       await pause(retryAfterMs);
       continue;
+    }
+    if (response.status >= 500) {
+      polls.retrying(statusError(response.status, assignmentsRequest), `status:${response.status}`);
     }
     if (response.status === 429 || response.status >= 500) {
       await pause(retryAfterMs);
       continue;
     }
     if (!response.ok) {
+      await polls.stopped(response.status);
       return null;
     }
+    polls.succeeded();
     const { assignments = [] } = await response.json();
     if (assignments.length > 0) {
       return assignments;
@@ -185,7 +200,7 @@ function showElsewhere(sessionId, files) {
   addPromptContext(elsewhereMessage(unseen));
 }
 
-async function waitInBackground(input, connection, files) {
+async function waitInBackground(input, connection, files, polls) {
   const sessionId = input.session_id;
   if (!files.claimLock('lock', sessionId)) {
     return;
@@ -200,6 +215,7 @@ async function waitInBackground(input, connection, files) {
       token: connection.token,
       after,
       giveUpAt: Math.min(giveUpAt, Date.now() + pollSeconds * 1000),
+      polls,
     });
     if (assignments === null) {
       break;
@@ -245,6 +261,7 @@ async function waitInBackground(input, connection, files) {
 }
 
 if (isMainModule(import.meta.url)) {
+  const reporter = reportCrashes('assignment-waiter');
   const input = readHookInput();
   const connection = livingSpecConnection({ cwd: input.cwd ?? process.cwd() });
   if (!connection || !input.session_id) {
@@ -254,6 +271,11 @@ if (isMainModule(import.meta.url)) {
   if (input.hook_event_name === 'UserPromptSubmit') {
     showElsewhere(input.session_id, files);
   } else {
-    await waitInBackground(input, connection, files);
+    await waitInBackground(
+      input,
+      connection,
+      files,
+      pollReports(reporter, { request: assignmentsRequest }),
+    );
   }
 }

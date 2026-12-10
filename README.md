@@ -66,7 +66,7 @@ cd mcp-writeback-kit
 
 The Node hooks below install with `node install.mjs <hook>`, which copies the hook and every file it imports to `~/.claude/hooks/` (`--codex` for `~/.codex/hooks/`, `--target <dir>` for anywhere else) and names the settings file to merge. After a `git pull`, run `node install.mjs` with no names to refresh the kit hooks you already have, along with any file they newly need.
 
-The waiting hooks (answer, assignment and Codex answer) share [`@dylans/agent-wake-engine`](https://www.npmjs.com/package/@dylans/agent-wake-engine) for their locks, state files and waking. The kit carries a copy of version 0.1.0 in `hooks/livingspec-wake-engine/`, and the installer copies that folder with the hooks, so you need no `npm install`. To move to a newer version:
+The waiting hooks (answer, assignment and Codex answer) share [`@dylans/agent-wake-engine`](https://www.npmjs.com/package/@dylans/agent-wake-engine) for their locks, state files and waking. The kit carries a copy of version 0.2.0 in `hooks/livingspec-wake-engine/`, and the installer copies that folder with the hooks, so you need no `npm install`. To move to a newer version:
 
 ```bash
 npm pack @dylans/agent-wake-engine@<version>
@@ -75,6 +75,14 @@ cp package/*.mjs package/LICENSE package/package.json hooks/livingspec-wake-engi
 rm -r package dylans-agent-wake-engine-<version>.tgz
 npm test
 ```
+
+Those waiting hooks can also report their own errors to GlitchTip or Sentry: a crash, a request to Living Spec that keeps failing three times in a row, or a request Living Spec refuses for a reason other than lost access (401, 403 and 404 are left out, since the hook just stops). Nothing is sent unless you give it a DSN. Set `LIVINGSPEC_HOOKS_SENTRY_DSN` in the environment your agent starts from, or keep it in the macOS Keychain:
+
+```bash
+security add-generic-password -s livingspec-hooks-sentry-dsn -a "$USER" -w '<your DSN>'
+```
+
+`LIVINGSPEC_HOOKS_SENTRY_ENVIRONMENT` names the environment on each report. Reports carry the hook's name and the request that failed. They leave out your token, email addresses, your home folder and the host name.
 
 ### 1. The skill (recommended)
 
@@ -215,7 +223,7 @@ doesn't hear your answer until someone tells it to look. This hook waits for the
 answer in the background. Once you answer in Living Spec, it starts a new turn
 in that session with the answer in it. The session has to stay open.
 
-Needs Node 18 or later and Claude Code with `asyncRewake` hooks. It finds the
+Needs Node 22 or later and Claude Code with `asyncRewake` hooks. It finds the
 token the same way as the waiting hook above, from the MCP server that asked the
 question.
 

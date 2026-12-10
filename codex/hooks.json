@@ -1,5 +1,5 @@
 {
-  "_comment": "Living Spec hooks for Codex: the LogRun reminder, the waiting status under Needs you, and waiting for your answer to its question at the end of a turn. Merge 'hooks' into ~/.codex/hooks.json, copy hooks/livingspec-agent-hooks.mjs, livingspec-codex-answer-waiter.mjs, livingspec-answer-waiter.mjs, livingspec-connection.mjs and the livingspec-wake-engine folder to ~/.codex/hooks/ (node install.mjs --codex agent-hooks codex-answer-waiter does this), set LIVINGSPEC_TOKEN, then trust the hooks when Codex asks. Timeouts are in seconds.",
+  "_comment": "Living Spec hooks for Codex: the LogRun reminder, the waiting status under Needs you, and waiting for your answer to its question at the end of a turn. Merge 'hooks' into ~/.codex/hooks.json, copy hooks/livingspec-agent-hooks.mjs, livingspec-codex-answer-waiter.mjs, livingspec-answer-waiter.mjs, livingspec-connection.mjs, livingspec-error-report.mjs and the livingspec-wake-engine folder to ~/.codex/hooks/ (node install.mjs --codex agent-hooks codex-answer-waiter does this), set LIVINGSPEC_TOKEN, then trust the hooks when Codex asks. Timeouts are in seconds.",
   "hooks": {
     "Stop": [
       {

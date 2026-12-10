@@ -4,7 +4,7 @@
   "description": "Hooks, skills and prompts for working a spec with an AI coding agent over the Living Spec MCP",
   "type": "module",
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "scripts": {
     "test": "node --test"

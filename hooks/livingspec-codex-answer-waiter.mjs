@@ -3,6 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { askedQuestion, wakeMessage } from './livingspec-answer-waiter.mjs';
 import {
+  pollReports,
+  quietPolls,
+  reportCrashes,
+  statusError,
+} from './livingspec-error-report.mjs';
+import {
   isMainModule,
   readHookInput,
   stateFiles,
@@ -43,22 +49,41 @@ export const liveQuestions = (questions, now = Date.now()) =>
     question => now - Date.parse(question.askedAt) < questionLifetimeMs,
   );
 
-export async function fetchQuestion({ apiUrl, token, questionId }) {
+const questionRequest = 'GET /mcp/questions';
+
+export async function fetchQuestion({
+  apiUrl,
+  token,
+  questionId,
+  polls = quietPolls,
+}) {
+  let response;
   try {
-    const response = await fetch(
+    response = await fetch(
       `${apiUrl}/mcp/questions/${encodeURIComponent(questionId)}?waitSeconds=${pollSeconds}`,
       {
         headers: { authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout((pollSeconds + 15) * 1000),
       },
     );
-    if (response.status === 429 || response.status >= 500) {
-      return null;
-    }
-    if (!response.ok) {
-      return { id: questionId, status: 'gone' };
-    }
-    return await response.json();
+  } catch (error) {
+    polls.retrying(error, `fetch:${error?.name}`);
+    return null;
+  }
+  if (response.status >= 500) {
+    polls.retrying(statusError(response.status, questionRequest), `status:${response.status}`);
+  }
+  if (response.status === 429 || response.status >= 500) {
+    return null;
+  }
+  if (!response.ok) {
+    await polls.stopped(response.status);
+    return { id: questionId, status: 'gone' };
+  }
+  try {
+    const question = await response.json();
+    polls.succeeded();
+    return question;
   } catch {
     return null;
   }
@@ -111,7 +136,7 @@ function onPostToolUse(input, sessionId) {
   });
 }
 
-async function onStop(input, sessionId) {
+async function onStop(input, sessionId, polls) {
   const questions = liveQuestions(readPending(sessionId));
   if (questions.length === 0) {
     return;
@@ -134,6 +159,7 @@ async function onStop(input, sessionId) {
       fetchQuestion({
         ...connections.get(question.id),
         questionId: question.id,
+        polls,
       }),
     deadline: Date.now() + waitSeconds * 1000,
   });
@@ -144,11 +170,16 @@ async function onStop(input, sessionId) {
 }
 
 if (isMainModule(import.meta.url)) {
+  const reporter = reportCrashes('codex-answer-waiter');
   const input = readHookInput();
   const sessionId = input.session_id ?? 'session';
   const event = process.argv[2] ?? input.hook_event_name;
   if (event === 'stop' || event === 'Stop') {
-    await onStop(input, sessionId);
+    await onStop(
+      input,
+      sessionId,
+      pollReports(reporter, { request: questionRequest }),
+    );
   } else {
     onPostToolUse(input, sessionId);
   }

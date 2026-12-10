@@ -14,6 +14,7 @@ const engineFiles = [
   'livingspec-wake-engine/lock.mjs',
   'livingspec-wake-engine/mailbox.mjs',
   'livingspec-wake-engine/package.json',
+  'livingspec-wake-engine/report.mjs',
   'livingspec-wake-engine/scope.mjs',
   'livingspec-wake-engine/sessions.mjs',
   'livingspec-wake-engine/state.mjs',
@@ -43,6 +44,7 @@ test('installing a hook copies the files it imports', () =>
     assert.deepEqual(files, [
       'livingspec-answer-waiter.mjs',
       'livingspec-connection.mjs',
+      'livingspec-error-report.mjs',
       ...engineFiles,
     ]);
     assert.deepEqual(settings, ['settings/answer-waiter.settings.json']);
@@ -57,6 +59,7 @@ test('with no names, refreshes the kit hooks already installed and what they now
     assert.deepEqual(files, [
       'livingspec-assignment-waiter.mjs',
       'livingspec-connection.mjs',
+      'livingspec-error-report.mjs',
       ...engineFiles,
     ]);
     assert.notEqual(fs.readFileSync(path.join(target, 'livingspec-assignment-waiter.mjs'), 'utf8'), 'old');
