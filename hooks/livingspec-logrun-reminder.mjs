@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { livingSpecConnection } from './livingspec-connection.mjs';
+import { runStopChecks } from './livingspec-stop-checks.mjs';
 
 const tailBytes = 16 * 1024 * 1024;
 
@@ -94,7 +95,9 @@ export function toolUsesIn(transcriptPath) {
     const content = entry?.message?.content;
     if (!Array.isArray(content)) continue;
     for (const block of content) {
-      if (block?.type === 'tool_use') uses.push(block);
+      if (block?.type === 'tool_use') {
+        uses.push(entry.timestamp ? { ...block, timestamp: entry.timestamp } : block);
+      }
     }
   }
   return uses;
@@ -129,26 +132,38 @@ export function reminderFor({ transcriptPath, sessionId, stateDir }) {
   return `Work shipped since this session's last Living Spec LogRun:\n${list}\nCall LogRun now: what shipped, including work outside Living Spec, and what comes next. Pass documentId if this session changed nothing in Living Spec.`;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+const ownReminder = input =>
+  livingSpecConnection({ cwd: input.cwd ?? process.cwd() })
+    ? reminderFor({
+        transcriptPath: input.transcript_path,
+        sessionId: input.session_id ?? 'session',
+        stateDir: path.join(os.homedir(), '.claude', 'livingspec'),
+      })
+    : null;
+
+const main = async () => {
   let input = {};
   try {
     input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
   } catch {
-    process.exit(0);
+    return;
   }
-  if (input.stop_hook_active || !livingSpecConnection({ cwd: input.cwd ?? process.cwd() })) {
-    process.exit(0);
+  if (input.stop_hook_active) {
+    return;
   }
+  const reasons = [];
   try {
-    const reason = reminderFor({
-      transcriptPath: input.transcript_path,
-      sessionId: input.session_id ?? 'session',
-      stateDir: path.join(os.homedir(), '.claude', 'livingspec'),
-    });
-    if (reason) {
-      process.stdout.write(JSON.stringify({ decision: 'block', reason }));
-    }
+    reasons.push(ownReminder(input));
   } catch {
-    process.exit(0);
+    reasons.push(null);
   }
+  reasons.push(...(await runStopChecks(input)));
+  const reason = reasons.filter(Boolean).join('\n\n');
+  if (reason) {
+    process.stdout.write(JSON.stringify({ decision: 'block', reason }));
+  }
+};
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch(() => process.exit(0));
 }

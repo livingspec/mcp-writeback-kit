@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import { livingSpecConnection } from './livingspec-connection.mjs';
+import { runByLoader } from './livingspec-stop-checks.mjs';
 import {
   actionsIn,
   promotedStage,
@@ -11,14 +12,22 @@ const defaultDetailOffer = /\b(inline|markdown file|pdf file|skip)\b/i;
 const pageWriteTool =
   /^mcp__.*livingspec.*__(UpsertSection|AppendToPage|UpdatePage|ImportMarkdownChanges|CreatePage)$/i;
 
-const fromEnv = (name, fallback) =>
-  process.env[name] ? new RegExp(process.env[name], 'i') : fallback;
+const fromEnv = (env, name, fallback) =>
+  env[name] ? new RegExp(env[name], 'i') : fallback;
 
-export const settingsFromEnv = () => ({
-  changelogDocumentId: process.env.LIVINGSPEC_CHANGELOG_DOC || null,
-  releasePattern: fromEnv('LIVINGSPEC_RELEASE_PATTERN', null),
-  detailOffer: fromEnv('LIVINGSPEC_DECISION_SKIP', defaultDetailOffer),
+export const settingsFromEnv = (env = process.env) => ({
+  changelogDocumentId: env.LIVINGSPEC_CHANGELOG_DOC || null,
+  releasePattern: fromEnv(env, 'LIVINGSPEC_RELEASE_PATTERN', null),
+  detailOffer: fromEnv(env, 'LIVINGSPEC_DECISION_SKIP', defaultDetailOffer),
+  decisionsSince: env.LIVINGSPEC_DECISIONS_SINCE
+    ? Date.parse(env.LIVINGSPEC_DECISIONS_SINCE)
+    : null,
 });
+
+const beforeStart = (use, { decisionsSince }) =>
+  Boolean(decisionsSince) &&
+  Boolean(use.timestamp) &&
+  Date.parse(use.timestamp) < decisionsSince;
 
 const isLivingSpecTool = (use, name) =>
   new RegExp(`^mcp__.*livingspec.*__${name}$`, 'i').test(use.name ?? '');
@@ -57,6 +66,7 @@ export function missingWriteback(uses, settings = settingsFromEnv()) {
   const unsettled = [];
   let releasedWithoutChangelog = false;
   for (const use of uses) {
+    if (beforeStart(use, settings)) continue;
     if (isChatDecision(use, settings)) unsettled.push(use);
     else if (settlesChatDecision(use)) unsettled.shift();
     if (!settings.changelogDocumentId) continue;
@@ -94,6 +104,13 @@ export const decisionReminder = (toolInput, settings = settingsFromEnv()) =>
     ? 'The user just decided something in chat. Record it in Living Spec now, before other work: AskQuestion on the document the work belongs to (same options, a topic) if you have not already, then CancelQuestion with "Answered in chat: <the decision as a full sentence>".'
     : null;
 
+export function stopCheck(input, env = process.env) {
+  if (!input || input.stop_hook_active || !input.transcript_path) return null;
+  if (!livingSpecConnection({ env, cwd: input.cwd ?? process.cwd() })) return null;
+  const settings = settingsFromEnv(env);
+  return stopReason(missingWriteback(toolUsesIn(input.transcript_path), settings), settings);
+}
+
 const readInput = () => {
   try {
     return JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
@@ -121,8 +138,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           }),
         );
       }
-    } else if (!input.stop_hook_active && input.transcript_path) {
-      const reason = stopReason(missingWriteback(toolUsesIn(input.transcript_path)));
+    } else if (!runByLoader('livingspec-writeback-check.mjs')) {
+      const reason = stopCheck(input);
       if (reason) {
         process.stdout.write(JSON.stringify({ decision: 'block', reason }));
       }

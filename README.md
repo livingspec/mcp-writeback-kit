@@ -364,6 +364,29 @@ Good to know:
 - A release is opening a Kargo promote page for a `-prod` stage in a browser tool, or running `kargo promote` to one. Set `LIVINGSPEC_RELEASE_PATTERN` to a regular expression to count something else; it is matched against browser tool calls and shell commands only. Text written into Living Spec, such as a LogRun note that mentions a promotion, never counts.
 - Questions about how to hand over detail aren't decisions. `LIVINGSPEC_DECISION_SKIP` names their option labels (default: Inline, Markdown file, PDF file, Skip).
 - A cancel reason starting "Withdrawn:" also settles a decision, for a question that no longer applies.
+- `LIVINGSPEC_DECISIONS_SINCE` (an ISO time) leaves out decisions from before it. Set it when you add the check to sessions that are already running, so it starts with new decisions instead of a session's whole history.
+
+## Checks that reach sessions already running
+
+Claude Code reads its hook settings when a session starts. A hook you add to `~/.claude/settings.json` later doesn't run in sessions that are already open until you open `/hooks` in each one or restart it. Long sessions miss new checks for days.
+
+The LogRun reminder avoids that for end-of-turn checks: it also runs every check listed in `~/.claude/livingspec/stop-checks.json`, and it reads that list each time a turn ends. Install the LogRun reminder and the checks, then list them instead of adding their `Stop` entries:
+
+```json
+{
+  "checks": [
+    { "module": "livingspec-writeback-check.mjs", "env": { "LIVINGSPEC_CHANGELOG_DOC": "<changelog document id>" } },
+    { "module": "livingspec-needs-you-check.mjs", "env": { "LIVINGSPEC_NEEDS_YOU_MARKER": "^\\s*Do:\\s*(.+)$" } }
+  ]
+}
+```
+
+Good to know:
+
+- A listed check's own `Stop` entry does nothing, so a session that has both runs it once.
+- `env` holds the settings a check would otherwise get from its `Stop` entry. `LIVINGSPEC_STOP_CHECKS` points at another list file.
+- Only files in the hooks folder can be listed.
+- The reminder right after a chat answer is a `PostToolUse` hook, so it still needs `/hooks` or a restart. The end-of-turn check catches the same decisions.
 
 ## Codex, Gemini CLI and Cursor
 

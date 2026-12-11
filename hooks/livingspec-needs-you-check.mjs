@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import { runByLoader } from './livingspec-stop-checks.mjs';
 
 const planTools = /^mcp__.*livingspec.*__(SetPlan|UpdatePlanStep|AskQuestion)$/i;
 const defaultSkip = /^nothing\b/i;
@@ -76,31 +77,37 @@ export function needsYouGapInTail(file, options) {
   return null;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const markerSource = process.env.LIVINGSPEC_NEEDS_YOU_MARKER;
-  const input = parsed(fs.readFileSync(0, 'utf8') || '{}') ?? {};
+const askReason = ask =>
+  `Your reply asks the person to act ("${ask.slice(0, 160)}") but this turn put nothing in Living Spec's Needs you. Add it as a step the person owns with SetPlan, mark the matching step with UpdatePlanStep, or ask with AskQuestion, then end the turn.`;
+
+export function stopCheck(input, env = process.env) {
+  const markerSource = env.LIVINGSPEC_NEEDS_YOU_MARKER;
   if (
     !markerSource ||
+    !input ||
     input.stop_hook_active ||
     !input.transcript_path ||
     !fs.existsSync(input.transcript_path)
   ) {
-    process.exit(0);
+    return null;
   }
+  const ask = needsYouGapInTail(input.transcript_path, {
+    marker: new RegExp(markerSource, 'm'),
+    skip: env.LIVINGSPEC_NEEDS_YOU_SKIP
+      ? new RegExp(env.LIVINGSPEC_NEEDS_YOU_SKIP, 'i')
+      : defaultSkip,
+  });
+  return ask ? askReason(ask) : null;
+}
+
+if (
+  import.meta.url === `file://${process.argv[1]}` &&
+  !runByLoader('livingspec-needs-you-check.mjs')
+) {
   try {
-    const ask = needsYouGapInTail(input.transcript_path, {
-      marker: new RegExp(markerSource, 'm'),
-      skip: process.env.LIVINGSPEC_NEEDS_YOU_SKIP
-        ? new RegExp(process.env.LIVINGSPEC_NEEDS_YOU_SKIP, 'i')
-        : defaultSkip,
-    });
-    if (ask) {
-      process.stdout.write(
-        JSON.stringify({
-          decision: 'block',
-          reason: `Your reply asks the person to act ("${ask.slice(0, 160)}") but this turn put nothing in Living Spec's Needs you. Add it as a step the person owns with SetPlan, mark the matching step with UpdatePlanStep, or ask with AskQuestion, then end the turn.`,
-        }),
-      );
+    const reason = stopCheck(parsed(fs.readFileSync(0, 'utf8') || '{}') ?? {});
+    if (reason) {
+      process.stdout.write(JSON.stringify({ decision: 'block', reason }));
     }
   } catch {
     process.exit(0);

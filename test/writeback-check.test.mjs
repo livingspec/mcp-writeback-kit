@@ -109,3 +109,15 @@ test('a custom release pattern is matched against actions, not against text writ
     false,
   );
 });
+
+test('decisions and records from before LIVINGSPEC_DECISIONS_SINCE are left out', () => {
+  const at = (use, timestamp) => ({ ...use, timestamp });
+  const since = { ...settings, decisionsSince: Date.parse('2026-12-11T06:00:00Z') };
+  const uses = [
+    at(asked('1 — Old', '2 — Older'), '2026-12-10T10:00:00Z'),
+    at(settled('Answered in chat: an older choice'), '2026-12-11T05:59:00Z'),
+    at(asked('1 — New', '2 — Newer'), '2026-12-11T06:05:00Z'),
+  ];
+  assert.deepEqual(missingWriteback(uses, since).decisions, ['Which way?']);
+  assert.deepEqual(missingWriteback(uses.slice(0, 2), since).decisions, []);
+});
