@@ -42,7 +42,11 @@ test('the hook stays quiet when the stop hook is already active or no marker is 
   const run = (env, extra = {}) =>
     spawnSync(process.execPath, [hook], {
       input: JSON.stringify({ transcript_path: transcript, ...extra }),
-      env: { ...process.env, ...env },
+      env: {
+        ...process.env,
+        LIVINGSPEC_STOP_CHECKS: path.join(dir, 'no-stop-checks.json'),
+        ...env,
+      },
       encoding: 'utf8',
     }).stdout;
   try {
