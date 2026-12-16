@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import {
+  exitWhenCodeChanges,
   isMainModule,
   readHookInput,
   stateFiles,
@@ -140,6 +141,7 @@ if (isMainModule(import.meta.url)) {
   if (!answerLocks.claimLock('lock', lockId)) {
     process.exit(0);
   }
+  exitWhenCodeChanges(import.meta.url, { lockDir: answerLocks.dir });
   const settled = await waitForAnswer({
     apiUrl: connection.apiUrl,
     token: connection.token,

@@ -17,6 +17,7 @@ const engineFiles = [
   'livingspec-wake-engine/report.mjs',
   'livingspec-wake-engine/scope.mjs',
   'livingspec-wake-engine/sessions.mjs',
+  'livingspec-wake-engine/stale.mjs',
   'livingspec-wake-engine/state.mjs',
   'livingspec-wake-engine/takeover.mjs',
   'livingspec-wake-engine/time.mjs',

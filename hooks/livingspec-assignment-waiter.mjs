@@ -3,6 +3,7 @@ import os from 'node:os';
 import {
   addPromptContext,
   claimDecision,
+  exitWhenCodeChanges,
   isMainModule,
   overdueItems,
   readHookInput,
@@ -271,6 +272,7 @@ if (isMainModule(import.meta.url)) {
   if (input.hook_event_name === 'UserPromptSubmit') {
     showElsewhere(input.session_id, files);
   } else {
+    exitWhenCodeChanges(import.meta.url, { lockDir: files.dir });
     await waitInBackground(
       input,
       connection,

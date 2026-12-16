@@ -9,6 +9,7 @@ import {
   statusError,
 } from './livingspec-error-report.mjs';
 import {
+  exitWhenCodeChanges,
   isMainModule,
   readHookInput,
   stateFiles,
@@ -175,6 +176,7 @@ if (isMainModule(import.meta.url)) {
   const sessionId = input.session_id ?? 'session';
   const event = process.argv[2] ?? input.hook_event_name;
   if (event === 'stop' || event === 'Stop') {
+    exitWhenCodeChanges(import.meta.url);
     await onStop(
       input,
       sessionId,

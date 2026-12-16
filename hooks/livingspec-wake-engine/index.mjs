@@ -1,6 +1,6 @@
 export { claimLock, releaseLock, isRunning, readHolder } from './lock.mjs';
 export { safeName, readJsonFile, writeJsonFile, stateFiles } from './state.mjs';
-export { claimIdleMs, touchSession, isLive } from './sessions.mjs';
+export { claimIdleMs, touchSession, isLive, insideFolder, sessionFor } from './sessions.mjs';
 export { unreadAfterMs, isOverdue, overdueItems } from './takeover.mjs';
 export { shareShape, mailbox } from './mailbox.mjs';
 export { claimItem, handOff, expireClaims, claimDecision } from './claims.mjs';
@@ -10,3 +10,4 @@ export { millis, ageOf } from './time.mjs';
 export { recordDigest, digestSummary } from './digest.mjs';
 export { turnedGreen } from './green.mjs';
 export { parseDsn, scrub, stackFrames, sentryEvent, envelope, keychainItem, reportingDsn, errorReporter, reportUncaught } from './report.mjs';
+export { moduleFiles, codeWatch, releaseOwnLocks, exitWhenCodeChanges } from './stale.mjs';
