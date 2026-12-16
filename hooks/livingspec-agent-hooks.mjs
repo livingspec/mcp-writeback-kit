@@ -1,7 +1,9 @@
 #!/usr/bin/env node
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { livingSpecConnection } from './livingspec-connection.mjs';
 
 const writeTools = new Set([
@@ -106,12 +108,16 @@ const waiting = (agent, input, reason, message) => {
   };
 };
 
-export function decide(agent, input, session) {
+export const idleAfterMs = 60_000;
+
+export function decide(agent, input, session, now = Date.now()) {
   const event = input.hook_event_name;
   const { events } = agent;
   const next = { ...session };
+  delete next.idleAt;
   let status = null;
   let output = null;
+  let idle = null;
 
   if (event === events.tool) {
     const tool = agent.toolOf(input);
@@ -140,8 +146,8 @@ export function decide(agent, input, session) {
       output = agent.continueWith(logRunReminder);
       next.wrote = false;
     } else {
-      status = waiting(agent, input, 'input', null);
-      next.waiting = true;
+      idle = waiting(agent, input, 'input', null);
+      next.idleAt = now;
     }
   } else if (event === events.end) {
     if (session.waiting) {
@@ -150,7 +156,7 @@ export function decide(agent, input, session) {
     next.ended = true;
   }
 
-  return { status, output: output ?? agent.quiet, session: next };
+  return { status, output: output ?? agent.quiet, session: next, idle };
 }
 
 const readStdin = () => {
@@ -195,7 +201,44 @@ const report = async (status, cwd) => {
   }
 };
 
+const writeSession = (file, session) => {
+  if (session.ended) {
+    fs.rmSync(file, { force: true });
+  } else {
+    fs.writeFileSync(file, JSON.stringify(session));
+  }
+};
+
+const reportWhenStillIdle = async ([file, idleAt, status, cwd]) => {
+  const delay = Number(process.env.LIVINGSPEC_IDLE_AFTER_MS ?? idleAfterMs);
+  await new Promise(resolve => setTimeout(resolve, delay));
+  const { idleAt: current, ...session } = readSession(file);
+  if (String(current) !== idleAt) {
+    return;
+  }
+  writeSession(file, { ...session, waiting: true });
+  await report(JSON.parse(status), cwd || undefined);
+};
+
+const reportLater = (file, idleAt, status, cwd) =>
+  spawn(
+    process.execPath,
+    [
+      fileURLToPath(import.meta.url),
+      '--idle',
+      file,
+      String(idleAt),
+      JSON.stringify(status),
+      cwd ?? '',
+    ],
+    { detached: true, stdio: 'ignore', env: process.env },
+  ).unref();
+
 if (import.meta.url === `file://${process.argv[1]}`) {
+  if (process.argv[2] === '--idle') {
+    await reportWhenStillIdle(process.argv.slice(3));
+    process.exit(0);
+  }
   const agentKey = process.argv[2];
   const agent = agents[agentKey];
   const input = readStdin();
@@ -207,13 +250,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(0);
   }
   const file = sessionFile(agentKey, sessionId);
-  const { status, output, session } = decide(agent, input, readSession(file));
-  if (session.ended) {
-    fs.rmSync(file, { force: true });
-  } else {
-    fs.writeFileSync(file, JSON.stringify(session));
-  }
+  const { status, output, session, idle } = decide(
+    agent,
+    input,
+    readSession(file),
+  );
+  writeSession(file, session);
   await report(status, input.cwd);
+  if (idle) {
+    reportLater(file, session.idleAt, idle, input.cwd);
+  }
   if (output) {
     process.stdout.write(JSON.stringify(output));
   }
