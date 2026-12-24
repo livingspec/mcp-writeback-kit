@@ -76,6 +76,8 @@ rm -r package dylans-agent-wake-engine-<version>.tgz
 npm test
 ```
 
+When Living Spec refuses a request because of a rate limit or a server error, the answer and assignment hooks wait as long as its `Retry-After` header asks. Without one, the gap starts at 15 seconds and doubles up to 5 minutes. Each session adds a little random time, so several sessions on one machine don't all retry at once.
+
 Those waiting hooks can also report their own errors to GlitchTip or Sentry: a crash, a request to Living Spec that keeps failing three times in a row, or a request Living Spec refuses for a reason other than lost access (401, 403 and 404 are left out, since the hook just stops). Nothing is sent unless you give it a DSN. Set `LIVINGSPEC_HOOKS_SENTRY_DSN` in the environment your agent starts from, or keep it in the macOS Keychain:
 
 ```bash

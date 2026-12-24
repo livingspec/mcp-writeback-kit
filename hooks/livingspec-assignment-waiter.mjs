@@ -19,10 +19,11 @@ import {
   reportCrashes,
   statusError,
 } from './livingspec-error-report.mjs';
+import { retryGaps } from './livingspec-retry.mjs';
 
 const pollSeconds = 30;
 const giveUpAfterMs = 24 * 60 * 60 * 1000;
-const retryAfterMs = 15 * 1000;
+const reconnectAfterMs = 15 * 1000;
 const shortestPollMs = 5 * 1000;
 export const unclaimedAfterMs = 30 * 60 * 1000;
 
@@ -107,6 +108,7 @@ export async function waitForAssignments({
   pause = pauseFor,
   waitSeconds = pollSeconds,
   polls = quietPolls,
+  gaps = retryGaps(),
 }) {
   while (Date.now() < giveUpAt) {
     const startedAt = Date.now();
@@ -115,14 +117,14 @@ export async function waitForAssignments({
       response = await fetchAssignments({ apiUrl, token, after, waitSeconds });
     } catch (error) {
       polls.retrying(error, `fetch:${error?.name}`);
-      await pause(retryAfterMs);
+      await pause(reconnectAfterMs);
       continue;
     }
     if (response.status >= 500) {
       polls.retrying(statusError(response.status, assignmentsRequest), `status:${response.status}`);
     }
     if (response.status === 429 || response.status >= 500) {
-      await pause(retryAfterMs);
+      await pause(gaps.afterRefusal(response));
       continue;
     }
     if (!response.ok) {
@@ -130,6 +132,7 @@ export async function waitForAssignments({
       return null;
     }
     polls.succeeded();
+    gaps.succeeded();
     const { assignments = [] } = await response.json();
     if (assignments.length > 0) {
       return assignments;
@@ -201,14 +204,15 @@ function showElsewhere(sessionId, files) {
   addPromptContext(elsewhereMessage(unseen));
 }
 
-async function waitInBackground(input, connection, files, polls) {
+export async function waitInBackground(input, connection, files, polls, pause = pauseFor) {
   const sessionId = input.session_id;
   if (!files.claimLock('lock', sessionId)) {
-    return;
+    return undefined;
   }
   let after = files.readSince(sessionId, Date.now());
   files.writeSince(sessionId, after);
   const giveUpAt = Date.now() + giveUpAfterMs;
+  const gaps = retryGaps();
   let wake;
   while (!wake && Date.now() < giveUpAt) {
     const assignments = await waitForAssignments({
@@ -216,7 +220,9 @@ async function waitInBackground(input, connection, files, polls) {
       token: connection.token,
       after,
       giveUpAt: Math.min(giveUpAt, Date.now() + pollSeconds * 1000),
+      pause,
       polls,
+      gaps,
     });
     if (assignments === null) {
       break;
@@ -256,9 +262,7 @@ async function waitInBackground(input, connection, files, polls) {
     }
   }
   files.releaseLock('lock', sessionId);
-  if (wake) {
-    wakeSession(wake);
-  }
+  return wake;
 }
 
 if (isMainModule(import.meta.url)) {
@@ -273,11 +277,14 @@ if (isMainModule(import.meta.url)) {
     showElsewhere(input.session_id, files);
   } else {
     exitWhenCodeChanges(import.meta.url, { lockDir: files.dir });
-    await waitInBackground(
+    const wake = await waitInBackground(
       input,
       connection,
       files,
       pollReports(reporter, { request: assignmentsRequest }),
     );
+    if (wake) {
+      wakeSession(wake);
+    }
   }
 }

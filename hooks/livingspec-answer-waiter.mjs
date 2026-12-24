@@ -16,10 +16,11 @@ import {
   reportCrashes,
   statusError,
 } from './livingspec-error-report.mjs';
+import { retryGaps } from './livingspec-retry.mjs';
 
 const pollSeconds = 30;
 const giveUpAfterMs = 24 * 60 * 60 * 1000;
-const retryAfterMs = 15 * 1000;
+const reconnectAfterMs = 15 * 1000;
 const shortestPollMs = 5 * 1000;
 
 const parsed = text => {
@@ -85,6 +86,7 @@ export async function waitForAnswer({
   giveUpAt,
   pause = pauseFor,
   polls = quietPolls,
+  gaps = retryGaps(),
 }) {
   const url = `${apiUrl}/mcp/questions/${encodeURIComponent(questionId)}?waitSeconds=${pollSeconds}`;
   while (Date.now() < giveUpAt) {
@@ -97,14 +99,14 @@ export async function waitForAnswer({
       });
     } catch (error) {
       polls.retrying(error, `fetch:${error?.name}`);
-      await pause(retryAfterMs);
+      await pause(reconnectAfterMs);
       continue;
     }
     if (response.status >= 500) {
       polls.retrying(statusError(response.status, questionRequest), `status:${response.status}`);
     }
     if (response.status === 429 || response.status >= 500) {
-      await pause(retryAfterMs);
+      await pause(gaps.afterRefusal(response));
       continue;
     }
     if (!response.ok) {
@@ -112,6 +114,7 @@ export async function waitForAnswer({
       return null;
     }
     polls.succeeded();
+    gaps.succeeded();
     const question = await response.json();
     if (question.status !== 'open') {
       return question;

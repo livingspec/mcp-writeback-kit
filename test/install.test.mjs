@@ -46,6 +46,7 @@ test('installing a hook copies the files it imports', () =>
       'livingspec-answer-waiter.mjs',
       'livingspec-connection.mjs',
       'livingspec-error-report.mjs',
+      'livingspec-retry.mjs',
       ...engineFiles,
     ]);
     assert.deepEqual(settings, ['settings/answer-waiter.settings.json']);
@@ -61,6 +62,7 @@ test('with no names, refreshes the kit hooks already installed and what they now
       'livingspec-assignment-waiter.mjs',
       'livingspec-connection.mjs',
       'livingspec-error-report.mjs',
+      'livingspec-retry.mjs',
       ...engineFiles,
     ]);
     assert.notEqual(fs.readFileSync(path.join(target, 'livingspec-assignment-waiter.mjs'), 'utf8'), 'old');
